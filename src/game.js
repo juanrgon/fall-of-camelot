@@ -1,33 +1,29 @@
-import {Duel,encounters} from './combat.js'
+import {Duel} from './combat.js'
+import {newRun,restore,stats,victory,claim,gifts} from './run.js'
 import {createWorld} from './world.js'
 import {loadAssets} from './assets.js'
 import {awaken,fx,mute,sleepAudio} from './audio.js'
 
 const $=s=>document.querySelector(s)
 const canvas=$('#world'), dialog=$('dialog'), title=$('#title'), stick=$('#stick')
-let stage=0,quiet=false
+let run=newRun(),best=0,quiet=false
 try{
-  stage=Number(localStorage.getItem('camelot-stage'))||0
-  if(!encounters[stage]) stage=0
+  const saved=restore(localStorage.getItem('camelot-run'),Number(localStorage.getItem('camelot-stage')))
+  run=saved.run
+  best=saved.best
   quiet=localStorage.getItem('camelot-mute')==='1'
 }catch{}
 function save(){
   try{
-    localStorage.setItem('camelot-stage',stage)
+    localStorage.setItem('camelot-run',JSON.stringify({run,best}))
     localStorage.setItem('camelot-mute',quiet?'1':'0')
   }catch{}
 }
 
-let mode='menu',duel=new Duel(0),world,elapsed=0,previous=0,started=0,notice=0,finish=0
+let mode='menu',duel=new Duel(),world,elapsed=0,previous=0,started=0,notice=0,finish=0
 const held=new Set()
 const touch={x:0,y:0,id:null}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-const lines=[
-  'Gareth falls. Beyond the gate, a familiar blade scrapes the stones.',
-  'The keep is silent. A sworn brother waits among the ashes.',
-  'Gawain yields his last breath. Your son holds the crown.',
-  'Mordred is slain. The throne is yours, but the Round Table will stand empty.',
-]
 
 function clearInput(){
   held.clear()
@@ -42,17 +38,17 @@ function menu(){
   document.body.classList.add('menu')
   $('#hud').hidden=$('#pause').hidden=true
   title.hidden=false
-  $('#begin').textContent=stage?'Continue':'Begin journey'
+  $('#begin').textContent=run.defeated?'Continue run':'Begin run'
+  $('#record').textContent=best?`Best: ${tally(best)}`:'How long can you stand?'
   $('#begin').disabled=false
-  duel=new Duel(0)
+  duel=new Duel()
 }
 
 function flash(text){
   $('#tip').textContent=text;notice=elapsed+1.14
 }
 
-function tally(){
-  const count=duel.stage+(duel.result==='victory'?1:0)
+function tally(count=run.defeated){
   return `${count} ${count===1?'enemy':'enemies'} defeated`
 }
 
@@ -69,23 +65,25 @@ function onEvent(name){
     finish=elapsed+1.23
     clearInput()
     if(name==='victory'){
+      run=victory(run,duel)
+      best=Math.max(best,run.defeated)
       $('#defeated').textContent=tally()
-      stage=(duel.stage+1)%encounters.length
-      save()
-    }
+    }else run=newRun()
+    save()
   }
 }
 
 function start(){
+  if(run.offers.length) return shrine()
   awaken();fx('start');clearInput()
   document.activeElement?.blur()
   mode='fight'
   document.body.classList.remove('menu')
   title.hidden=true
   $('#hud').hidden=$('#pause').hidden=false
-  $('#location').textContent=encounters[stage].place
-  $('#name').textContent=encounters[stage].name
-  duel=new Duel(stage,onEvent)
+  duel=new Duel(run,onEvent)
+  $('#location').textContent=duel.boss.place
+  $('#name').textContent=duel.boss.name
   $('#defeated').textContent=tally()
   notice=0;started=elapsed;finish=0
   $('#tip').textContent=''
@@ -97,6 +95,7 @@ function modal(heading,content,choices){
   $('#heading').textContent=heading
   $('#detail').innerHTML=content
   $('#options').replaceChildren()
+  dialog.classList.remove('shrine')
   for(const [label,fn] of choices){
     const button=document.createElement('button')
     button.textContent=label
@@ -111,23 +110,41 @@ function guide(){
 }
 function pause(){
   if(mode!=='fight'||dialog.open||duel.result) return
-  modal('Paused',`<p>${duel.boss.place} · Duel ${duel.stage+1} of 4</p>`,[
+  const relics=Object.entries(run.levels).map(([key,n])=>`${gifts[key].name} × ${n}`).join(' · ')
+  modal('Paused',`<p>${duel.boss.place} · Duel ${duel.wave}</p><p>${tally()} · Best: ${best}</p>${relics?`<p>${relics}</p>`:''}`,[
     ['Resume',()=>{document.activeElement?.blur();awaken()}],['How to play',guide],['Title screen',menu],
   ])
 }
+function shrine(){
+  const details=`<p class="tally">${tally()}</p>
+    <p class="supplies">${run.hp} / ${stats(run).hp} HP &nbsp; · &nbsp; ${run.flasks} ${run.flasks===1?'flask':'flasks'}</p>`
+  modal('Choose a blessing',details,[['Save & return',menu]])
+  dialog.classList.add('shrine')
+  $('#options button').className='text'
+  const giftsRow=document.createElement('div')
+  giftsRow.className='gifts'
+  for(const key of run.offers){
+    const gift=gifts[key]
+    const button=document.createElement('button')
+    button.innerHTML=`<svg aria-hidden="true"><use href="#${gift.icon}"/></svg><span>${gift.name}<small>${gift.text}</small></span>`
+    button.onclick=()=>{
+      run=claim(run,key)
+      save();dialog.close();start()
+    }
+    giftsRow.append(button)
+  }
+  $('#options').prepend(giftsRow)
+  giftsRow.firstElementChild.focus({preventScroll:true})
+}
 function end(){
   finish=0
-  const score=`<p class="tally">${tally()}</p>`
-  if(duel.result==='defeat'){
-    modal('The king falls',`${score}<p>${duel.boss.name} still guards the way.</p><p>Wait for the last instant to roll. A missed blow leaves the knight exposed.</p>`,[['Try again',start],['Title screen',menu]])
-  }else{
-    const final=duel.stage===encounters.length-1
-    modal(final?'The last king':'Oath fulfilled',`${score}<p>${lines[duel.stage]}</p>`,[[final?'Play again':'Press on',start],['Title screen',menu]])
-  }
+  if(duel.result==='victory') return shrine()
+  modal('The king falls',`<p class="tally">${tally(duel.wave-1)}</p><p>Best: ${best}</p><p>Slain by ${duel.boss.name}.</p>`,[['New run',start],['Title screen',menu]])
 }
 dialog.addEventListener('cancel',event=>{
   event.preventDefault()
-  if(!duel.result) $('#options button').click()
+  if(dialog.classList.contains('shrine')) $('#options .text').click()
+  else if(!duel.result) $('#options button').click()
 })
 $('#begin').onclick=start
 $('#guide').onclick=guide
@@ -149,7 +166,7 @@ function act(action){
   if(mode!=='fight'||dialog.open||duel.result) return
   move()
   if(action==='heal' && !duel.flasks) flash('No draughts left')
-  else if(action==='heal' && duel.player.hp===100) flash('Health is full')
+  else if(action==='heal' && duel.player.hp===duel.player.max) flash('Health is full')
   else duel.act(action)
 }
 const actions={KeyJ:'slash',KeyK:'heavy',KeyF:'heal',Space:'roll'}
@@ -191,7 +208,7 @@ stick.onpointermove=stickInput
 stick.onlostpointercapture=e=>{if(e.pointerId===touch.id) clearInput()}
 
 function hud(){
-  $('#health').style.transform=`scaleX(${duel.player.hp/100})`
+  $('#health').style.transform=`scaleX(${duel.player.hp/duel.player.max})`
   $('#stamina').style.transform=`scaleX(${duel.stamina/100})`
   $('#blood').style.transform=`scaleX(${duel.enemy.hp/duel.enemy.max})`
   $('#location').style.opacity=elapsed-started>2.1?'0':'1'

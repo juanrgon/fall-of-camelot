@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Duel,encounters} from '../src/combat.js'
+import {newRun} from '../src/run.js'
 
 function run(duel,seconds){
   for(let i=0;i<seconds*120;i++) duel.update(1/120)
 }
 
 test('a swing commits stamina even on a miss, then stamina returns',()=>{
-  const d=new Duel(0)
+  const d=new Duel()
   assert.ok(d.act('heavy'))
   assert.equal(d.act('roll'),false)
   run(d,.6)
@@ -19,7 +20,7 @@ test('a swing commits stamina even on a miss, then stamina returns',()=>{
 
 test('a roll through the impact frame avoids the first cleave',()=>{
   for(const roll of [false,true]){
-    const d=new Duel(0)
+    const d=new Duel()
     d.enemy.z=d.player.z-1.7
     run(d,1.18)
     assert.equal(d.enemy.action,'wind')
@@ -30,7 +31,7 @@ test('a roll through the impact frame avoids the first cleave',()=>{
 })
 
 test('healing is capped and each draught is consumed once',()=>{
-  const d=new Duel(0)
+  const d=new Duel()
   assert.equal(d.act('heal'),false)
   d.player.hp=70
   d.act('heal');run(d,1)
@@ -38,7 +39,7 @@ test('healing is capped and each draught is consumed once',()=>{
 })
 
 test('death stops combat until a retry',()=>{
-  const d=new Duel(3)
+  const d=new Duel(newRun(3))
   run(d,20)
   assert.equal(d.result,'defeat')
   assert.equal(d.act('heal'),false)
@@ -47,7 +48,7 @@ test('death stops combat until a retry',()=>{
 
 test('turning to face a flanking player takes time before winding up',()=>{
   for(const stage of encounters.keys()){
-    const d=new Duel(stage)
+    const d=new Duel(newRun(stage))
     d.player.z=d.enemy.z-1.7
     const initialZ=d.enemy.z
     run(d,.45)
@@ -61,7 +62,7 @@ test('turning to face a flanking player takes time before winding up',()=>{
 })
 
 test('a committed cleave misses a player who slips behind the knight',()=>{
-  const d=new Duel(0)
+  const d=new Duel()
   d.player.z=d.enemy.z+1.7
   run(d,.8)
   assert.equal(d.enemy.action,'wind')
@@ -76,7 +77,7 @@ test('a committed cleave misses a player who slips behind the knight',()=>{
 test('each successive knight hits harder and gives less warning on the same attack',()=>{
   let previous
   for(const stage of encounters.keys()){
-    const d=new Duel(stage)
+    const d=new Duel(newRun(stage))
     d.cycle=d.boss.attacks.indexOf('cleave')
     d.player.z=d.enemy.z+1.7
     run(d,1.5)
@@ -91,7 +92,7 @@ test('each successive knight hits harder and gives less warning on the same atta
 
 for(const [stage,boss] of encounters.entries()){
   test(`timed rolls and counterattacks can defeat ${boss.name}`,()=>{
-    const d=new Duel(stage)
+    const d=new Duel(newRun(stage))
     for(let frame=0;frame<90*45&&!d.result;frame++){
       const {enemy}=d
       if(enemy.action==='wind' && d.attack.wind-enemy.time<.17){

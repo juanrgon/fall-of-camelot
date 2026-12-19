@@ -66,6 +66,20 @@ dialog p{font-size:19px;line-height:1.28;margin:18px auto;color:#ded2bc}
 .moves span{margin-left:auto;color:#c9b999}
 .moves svg{color:var(--gold)}
 #options{margin-top:23px}
+.shrine{width:min(94vw,570px)}
+.shrine h2{font-size:clamp(22px,5.5vw,32px)}
+.shrine .tally{margin-bottom:4px}
+.supplies{margin:0}
+.gifts{display:grid;gap:10px}
+.gifts button{justify-content:flex-start;padding:14px 16px;gap:18px;text-align:left;border:1px solid #b4965b99;background:linear-gradient(110deg,#74562b30,transparent);color:#f0cf90;font-size:17px;letter-spacing:.025em}
+.gifts svg{width:30px;height:30px;flex:none}
+.gifts small{display:block;margin-top:4px;color:var(--ivory);font:18px/1.15 Garamond,serif;letter-spacing:0}
+@media(hover:hover) and (pointer:fine){.gifts button:hover{border-color:var(--gold);background-color:#42301c}}
+@media(max-width:520px),(max-height:650px){
+  .shrine{padding:20px 16px;max-height:95dvh}.shrine img{display:none}
+  .shrine h2{margin-top:0}.shrine #options{margin-top:13px}
+  .gifts button{gap:12px;padding:11px 12px;font-size:15px}.gifts small{font-size:16px}
+}
 @media(pointer:coarse),(max-width:800px){
   #keys{display:none}
   #touch{display:block;--pad:clamp(52px,8vmin,72px);--bottom:calc(17px + env(safe-area-inset-bottom));--right:calc(20px + env(safe-area-inset-right))}

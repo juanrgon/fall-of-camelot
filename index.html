@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#131313">
   <title>Fall of Camelot</title>
-  <meta name="description" content="Take up Excalibur as King Arthur. Survive four duels in the ruins of Camelot.">
+  <meta name="description" content="Take up Excalibur in an endless run through Camelot. Defeat knights, earn blessings and survive as long as you can.">
   <link rel="icon" href="/crown.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/src/game.js"></script>
@@ -14,6 +14,10 @@
   <canvas id="world" aria-label="Arthur's last stand"></canvas>
   <div class="grain"></div><div class="vignette"></div><div id="wound"></div>
   <svg class="defs" aria-hidden="true">
+    <symbol id="shield" viewBox="0 0 32 32"><path d="M16 2L28 7V15Q27 24 16 30Q5 24 4 15V7ZM16 3V29M5 12H27"/></symbol>
+    <symbol id="heart" viewBox="0 0 32 32"><path d="M16 28C-10 9 9 -3 16 9C23 -3 42 9 16 28ZM12 16H20M16 12V20"/></symbol>
+    <symbol id="drop" viewBox="0 0 32 32"><path d="M16 2C14 9 6 15 6 20A10 10 0 0 0 26 20Q26 15 16 2ZM11 20Q11 24 15 25"/></symbol>
+    <symbol id="wind" viewBox="0 0 32 32"><path d="M3 10H19A4 4 0 1 0 15 6M6 16H26A3 3 0 1 0 23 13M3 22H17A4 4 0 1 1 13 26"/></symbol>
     <symbol id="sword" viewBox="0 0 32 32"><path d="M7 22L23 4L30 2L28 9L10 25M5 18L14 27M3 29L9 23M9 23L26 6M2 28L5 30"/></symbol>
     <symbol id="heavy" viewBox="0 0 32 32"><path d="M12 21L7 10L16 1L25 10L20 21L16 24ZM16 2V30M7 23H25M13 30H19M11 10L16 20L21 10"/></symbol>
     <symbol id="roll" viewBox="0 0 32 32"><path d="M4 12A12 12 0 1 1 6 24M2 6L4 13L11 10M13 12L21 16L13 21"/></symbol>
@@ -52,7 +56,7 @@
     <div class="royal"><img src="/crown.svg" alt=""></div>
     <h1><span>Fall of</span>Camelot</h1>
     <div class="rule"><i></i></div>
-    <p>The Round Table lies broken.<br>One last oath binds its king.</p>
+    <p>The Round Table lies broken.<br><span id="record">How long can you stand?</span></p>
     <button id="begin" class="primary" disabled>Loading</button>
     <button id="guide" class="text">How to play</button>
     <p id="failure" hidden></p>
@@ -65,12 +69,13 @@
     <div id="options"></div>
   </dialog>
   <template id="instructions">
-    <p>Defeat three fallen knights, then face Mordred. Each victory saves your place and restores your strength.</p>
+    <p>Survive an endless succession of duels. Mordred returns every fourth fight. Death ends your run.</p>
+    <p>Choose one blessing after each victory. Health, flasks and blessings carry over. Your progress is saved between duels.</p>
     <div class="moves">
       <div><svg><use href="#sword"/></svg><strong>Slash</strong><span>J or click</span></div>
       <div><svg><use href="#heavy"/></svg><strong>Heavy blow</strong><span>K or right click</span></div>
       <div><svg><use href="#roll"/></svg><strong>Dodge</strong><span>Space</span></div>
-      <div><svg><use href="#flask"/></svg><strong>Heal</strong><span>F · 3 per duel</span></div>
+      <div><svg><use href="#flask"/></svg><strong>Heal</strong><span>F · Start with 3</span></div>
     </div>
     <p>Move with WASD, arrow keys or the left stick. Arthur faces his foe automatically. Once a knight raises his weapon, dodge past him and strike before he turns.</p>
     <p>The red bar is life. The green bar is stamina. Rest between swings to recover it.</p>

@@ -1,3 +1,5 @@
+import {newRun,stats} from './run.js'
+
 export const encounters = [
   {name:'Gareth, the Forsaken', place:'The Ash Gate', hp:110, speed:1.4, reach:2.45, turn:2.65, power:1, tempo:1, attacks:['cleave','thrust']},
   {name:'The Hollow Seneschal', place:'The Broken Keep', hp:145, speed:1.75, reach:2.56, turn:2.9, power:1.1, tempo:1.05, attacks:['thrust','cleave','sweep']},
@@ -9,6 +11,31 @@ const attacks = {
   cleave:{wind:1.22, recovery:1.4, damage:34, angle:1.15, lunge:.36},
   thrust:{wind:.77, recovery:1.04, damage:22, angle:.62, lunge:1.16},
   sweep:{wind:1.05, recovery:1.28, damage:27, angle:2.35, lunge:.22},
+}
+
+// Repeat the four silhouettes, but keep building pressure beyond the first court.
+// Cap speed and tracking so a well-timed sidestep stays viable on long runs.
+function opponent(stage,run){
+  const base=encounters[stage]
+  const n=run.defeated
+  if(n<4) return base
+  const depth=n-3
+  const last=encounters.at(-1)
+  const order=[...base.attacks,'sweep','thrust','cleave']
+  let seed=(run.seed+Math.imul(n,2654435761))>>>0
+  for(let i=order.length-1;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const j=Math.floor(seed/2**32*(i+1))
+    ;[order[i],order[j]]=[order[j],order[i]]
+  }
+  return {...base,attacks:order,
+    hp:last.hp+24*depth+Math.round(depth**1.4),
+    speed:Math.min(2.88,last.speed+.045*depth),
+    power:last.power+.055*depth,
+    tempo:Math.min(1.4,last.tempo+.013*depth),
+    turn:Math.min(3.8,last.turn+.025*depth),
+    reach:Math.min(3.04,last.reach+.018*depth),
+  }
 }
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const direction = (a,b) => Math.atan2(b.x-a.x,b.z-a.z)
@@ -48,14 +75,17 @@ function set(unit,action) {
 }
 
 export class Duel {
-  constructor(stage, emit = () => {}) {
-    this.stage = stage
+  constructor(run=newRun(), emit = () => {}) {
+    this.stage = run.defeated%encounters.length
+    this.wave = run.defeated+1
     this.emit = emit
-    this.boss = encounters[stage]
-    this.player = fighter(100,3.7,Math.PI)
+    this.boss = opponent(this.stage,run)
+    this.stats = stats(run)
+    this.player = fighter(this.stats.hp,3.7,Math.PI)
+    this.player.hp=run.hp
     this.enemy = fighter(this.boss.hp,-4.4,0)
     this.stamina = 100
-    this.flasks = 3
+    this.flasks = run.flasks
     this.regen = 0
     this.cycle = 0
     this.result = ''
@@ -73,8 +103,8 @@ export class Duel {
   act(action) {
     const p=this.player
     if (this.result || p.action!=='idle') return false
-    const cost = {slash:22,heavy:39,roll:24,heal:0}[action]
-    if (cost === undefined || (action==='heal' && (!this.flasks || p.hp===100))) return false
+    const cost = {slash:22,heavy:39,roll:this.stats.roll,heal:0}[action]
+    if (cost === undefined || (action==='heal' && (!this.flasks || p.hp===p.max))) return false
     if (cost>this.stamina) {
       this.emit('tired')
       return false
@@ -108,7 +138,7 @@ export class Duel {
     }
     if (this.result) return
     this.regen-=dt
-    if (this.regen<=0) this.stamina=clamp(this.stamina+dt*32,100)
+    if (this.regen<=0) this.stamina=clamp(this.stamina+dt*this.stats.regen,100)
     p.yaw=direction(p,e)
     const speed=Math.min(1,Math.hypot(this.axis.x,this.axis.y))
     if (p.action==='idle' && speed>.12) {
@@ -120,7 +150,7 @@ export class Duel {
       else set(p,'idle')
     } else if (p.action==='heal') {
       if (p.time>=.65 && playerTime<.65) {
-        p.hp=clamp(p.hp+44,100)
+        p.hp=clamp(p.hp+this.stats.heal,p.max)
         this.flasks--
         this.emit('restored')
       }
@@ -130,7 +160,9 @@ export class Duel {
       const impact=heavy?.57:.235
       if (p.time<impact && this.gap>1.32) advance(p,p.yaw,dt*1.7)
       if (p.time>=impact && playerTime<impact && this.gap<(heavy?2.96:2.54)) {
-        this.damage(e,heavy?40:20)
+        const behind=Math.cos(e.yaw-direction(e,p))<-.34
+        p.hp=clamp(p.hp+this.stats.leech,p.max)
+        this.damage(e,this.stats[p.action]+(behind?this.stats.backstab:0))
         if (this.result) return
         advance(e,p.yaw,.18)
       }
@@ -170,7 +202,7 @@ export class Duel {
         const evading=p.action==='roll' && p.time<.42
         const aligned=Math.cos(e.yaw-direction(e,p))>=Math.cos(a.angle)
         if (!evading && aligned && this.gap<boss.reach) {
-          this.damage(p,a.damage)
+          this.damage(p,Math.max(1,a.damage-this.stats.armor))
           advance(p,e.yaw,.46)
           if (!this.result) set(p,'stagger')
         } else this.emit('miss')
