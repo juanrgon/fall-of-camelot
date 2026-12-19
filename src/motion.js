@@ -64,7 +64,7 @@ export function movement(data,body,bones,enemy){
     }
     const speed=f.pace
     const pivot=enemy?f.spin/duel.boss.turn:0
-    const inputAngle=enemy||speed<.1?0:wrap(Math.atan2(f.vx,f.vz)-f.yaw)
+    const inputAngle=(enemy&&!duel.online)||speed<.1?0:wrap(Math.atan2(f.vx,f.vz)-f.yaw)
     const reverse=Math.abs(inputAngle)>Math.PI*.56
     const target=wrap(inputAngle-(reverse?Math.PI:0))
     heading+=wrap(target-heading)*(1-Math.exp(-dt*13))
@@ -145,7 +145,8 @@ export function movement(data,body,bones,enemy){
       sample('hit',hit,Math.sin(hit*Math.PI)*(armed?.18:.62))
     }
     if(action==='stagger') sample('hit',time/.36,1-ramp((time-.23)/.13))
-    if(action==='roll'&&duel.tumble){
+    const dodge=duel.online?f:duel
+    if(action==='roll'&&dodge.tumble){
       const phase=clamp(time/.51)
       const tuck=ramp(phase/.12)*(1-ramp((phase-.77)/.23))
       sample('roll',phase*.88,tuck)
@@ -155,7 +156,7 @@ export function movement(data,body,bones,enemy){
       // Keep the guard facing the opponent on a backstep or lateral dodge.
       // The trailing foot pushes off, then the lead knee flexes on landing.
       const phase=clamp(time/.51),air=Math.sin(phase*Math.PI)
-      const side=duel.dodgeSide,forward=-Math.sqrt(Math.max(0,1-side*side))
+      const side=dodge.dodgeSide,forward=-Math.sqrt(Math.max(0,1-side*side))
       const push=Math.sin(phase*Math.PI*2)
       origin.y+=air*.17-push*push*.073
       origin.x+=side*air*.084

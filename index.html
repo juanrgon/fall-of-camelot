@@ -58,8 +58,11 @@
     <div class="rule"><i></i></div>
     <p>The Round Table lies broken.<br><span id="record">How long can you stand?</span></p>
     <button id="begin" class="primary" disabled>Loading</button>
-    <button id="heirlooms" class="text" disabled>Heirlooms</button>
-    <button id="guide" class="text">How to play</button>
+    <button id="friends" class="primary" disabled>Duel a friend</button>
+    <div class="secondary">
+      <button id="heirlooms" class="text" disabled>Heirlooms</button>
+      <button id="guide" class="text">How to play</button>
+    </div>
     <p id="failure" hidden></p>
   </main>
   <dialog aria-labelledby="heading">
@@ -79,7 +82,8 @@
       <div><svg><use href="#flask"/></svg><strong>Heal</strong><span class="touch-guide">Use a flask</span><span class="key-guide">F</span></div>
     </div>
     <p>Arthur always faces his foe. Dodge as the weapon comes down, then strike before the knight turns. Rest between swings to refill the green stamina bar.</p>
-    <p>Choose a blessing after each win. Mordred returns every fourth duel. Death ends your run, but unlocked heirlooms are yours to keep.</p>
+    <p><strong>Solo:</strong> Pick a blessing after each win. Mordred returns every fourth duel. Death ends the run, but you keep your heirlooms.</p>
+    <p><strong>Duel a friend:</strong> Send the link and both tap Ready. Each fighter gets one flask and no upgrades. The fight stays live until someone wins or leaves.</p>
   </template>
 </body>
 </html>

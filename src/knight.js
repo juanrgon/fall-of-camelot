@@ -253,19 +253,20 @@ export function knight(parent,assets,glow,enemy=false){
     const release=striking?smooth((blow-.29)*3.2)*(1-smooth((blow-.65)*2.86)):0
     const raised=ready+(a==='strike'?1-cut:0)+lift
     const down=cut+recover+release
-    const overhead=enemy?attack?.kind==='cleave':heavy
+    const overhead=enemy&&!duel.online?attack?.kind==='cleave':heavy
     const thrust=enemy&&attack?.kind==='thrust'
     const swing=raised-down
     const lean=(title?.018:.08)+.12*weight+down*.29-.19*hurt
     const twist=(title?.08:.18)+swing*(overhead?.28:.79)+pivoting*.25
     root.position.set(f.x,0,f.z)
-    const yaw=title?-.48:a==='roll'&&duel.tumble?duel.rollAngle:f.yaw
+    const dodge=duel.online?f:duel
+    const yaw=title?-.48:a==='roll'&&dodge.tumble?dodge.rollAngle:f.yaw
     const reset=actor!==f
     actor=f
     const deltaYaw=Math.atan2(Math.sin(yaw-orientation),Math.cos(yaw-orientation))
     orientation=reset||enemy?yaw:orientation+deltaYaw*(1-Math.exp(-dt*(a==='roll'?26:16)))
     root.rotation.y=orientation
-    root.scale.setScalar(enemy?1.11+stage*.09:1.055)
+    root.scale.setScalar(enemy&&!duel.online?1.11+stage*.09:1.055)
     if(enemy) root.scale.x*=1+stage*.046
     for(const bone of bind) bone.node.quaternion.copy(bone.local)
     body.getWorldQuaternion(worldQ)
@@ -325,10 +326,11 @@ export function knight(parent,assets,glow,enemy=false){
     tip.copy(hand).addScaledVector(smoothAim,enemy?[1.37,1.23,1.65,1.65][stage]:1.37)
     trail(hand,tip,a==='strike'||(striking&&blow>.26&&blow<.71))
     halo.position.copy(hand).addScaledVector(smoothAim,1.09)
-    const warning=a==='wind'||a==='strike'
+    const warning=a==='wind'||a==='strike'||(enemy&&duel.online&&striking&&blow<.55)
     halo.visible=warning;halo.scale.setScalar(.68+wind*1.37)
     halo.material.opacity=.54+.46*wind
     heat=warning?4+wind*16:0
+    if(enemy&&duel.online&&heal) heat=heal*7
     if(healing){
       healing.position.copy(head);healing.position.z-=.36;healing.intensity=heal*7
     }
