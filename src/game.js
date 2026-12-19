@@ -208,15 +208,39 @@ stick.onpointerdown=e=>{
 stick.onpointermove=stickInput
 stick.onlostpointercapture=e=>{if(e.pointerId===touch.id) clearInput()}
 
+const health=$('#health'),stamina=$('#stamina'),blood=$('#blood'),locationName=$('#location'),tip=$('#tip')
+const flasks=document.querySelectorAll('#hud b')
+const shown={}
 function hud(){
-  $('#health').style.transform=`scaleX(${duel.player.hp/duel.player.max})`
-  $('#stamina').style.transform=`scaleX(${duel.stamina/100})`
-  $('#blood').style.transform=`scaleX(${duel.enemy.hp/duel.enemy.max})`
-  $('#location').style.opacity=elapsed-started>2.1?'0':'1'
-  if(elapsed>notice && $('#tip').textContent) $('#tip').textContent=''
-  for(const b of document.querySelectorAll('#hud b')) if(b.textContent!==String(duel.flasks)) b.textContent=duel.flasks
+  const hp=duel.player.hp/duel.player.max,enemy=duel.enemy.hp/duel.enemy.max
+  if(shown.hp!==hp) health.style.transform=`scaleX(${shown.hp=hp})`
+  if(shown.stamina!==duel.stamina){
+    shown.stamina=duel.stamina
+    stamina.style.transform=`scaleX(${duel.stamina/100})`
+  }
+  if(shown.enemy!==enemy) blood.style.transform=`scaleX(${shown.enemy=enemy})`
+  const intro=elapsed-started<=2.1
+  if(shown.intro!==intro){
+    shown.intro=intro
+    locationName.style.opacity=intro?'1':'0'
+  }
+  if(elapsed>notice && tip.textContent) tip.textContent=''
+  if(shown.flasks!==duel.flasks){
+    shown.flasks=duel.flasks
+    for(const label of flasks) label.textContent=duel.flasks
+  }
 }
+let pendingFrame=0
+function resumeFrames(){
+  if(!pendingFrame&&world&&!dialog.open&&!document.hidden){
+    previous=performance.now()
+    pendingFrame=requestAnimationFrame(frame)
+  }
+}
+dialog.addEventListener('close',resumeFrames)
+document.addEventListener('visibilitychange',resumeFrames)
 function frame(now){
+  pendingFrame=0
   const dt=Math.min(.08,(now-previous)/1000)
   previous=now
   if(!dialog.open && !document.hidden){
@@ -230,7 +254,7 @@ function frame(now){
     }
     world.render(duel,reduce.matches&&mode==='menu'?0:elapsed,dt,mode==='menu')
   }
-  requestAnimationFrame(frame)
+  if(!dialog.open&&!document.hidden) pendingFrame=requestAnimationFrame(frame)
 }
 async function boot(){
   document.body.classList.add('menu')

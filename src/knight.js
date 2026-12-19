@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {movement} from './motion.js'
 import {mantle} from './mantle.js'
 
@@ -40,6 +41,33 @@ function makeTrail(parent,enemy){
   }
 }
 
+// The rigid ornament moves as one piece. Bake its small parts once per material.
+function ornament(group){
+  const batches=new Map()
+  group.updateMatrixWorld(true)
+  group.traverse(o=>{
+    if(!o.isMesh) return
+    const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+    if(o.matrixWorld.determinant()<0){
+      for(const attribute of Object.values(geo.attributes)){
+        const n=attribute.itemSize
+        for(let i=0;i<attribute.count;i+=3){
+          for(let k=0;k<n;k++){
+            const j=i*n+k,tmp=attribute.array[j]
+            attribute.array[j]=attribute.array[j+n]
+            attribute.array[j+n]=tmp
+          }
+        }
+      }
+    }
+    geo.applyMatrix4(o.matrixWorld)
+    if(!batches.has(o.material)) batches.set(o.material,[])
+    batches.get(o.material).push(geo)
+  })
+  group.clear()
+  for(const [material,parts] of batches) group.add(new T.Mesh(mergeGeometries(parts),material))
+}
+
 // A hammered circlet with raised edges, enamel cabochons and a fleur at each point.
 function circlet(dark){
   const crown=new T.Group()
@@ -69,6 +97,7 @@ function circlet(dark){
     const jewel=new T.Mesh(gem,i%2?gold:inset)
     jewel.position.z=.106;jewel.scale.set(.76,1,.65);node.add(jewel)
   }
+  ornament(crown)
   crown.scale.z=1.18
   return crown
 }
@@ -95,6 +124,7 @@ function regalia(body,glow){
       crest.add(fin)
     }
   }
+  ornament(crest)
   const cloth=new T.PlaneGeometry(1,1,24,28)
   const fabric=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.94})
   const cloak=new T.Mesh(cloth,fabric)

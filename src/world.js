@@ -12,29 +12,52 @@ function gradient(stops){
 
 function fire(lights,glow){
   const flame=gradient([[0,'#ffffe7'],[.2,'#ffdb73'],[.56,'#ff5c0e9a'],[1,'#ff390000']])
-  const sprite=(parent,map,color)=>{
-    const item=new T.Sprite(new T.SpriteMaterial({map,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
-    parent.add(item);return item
+  // Each torch's eight overlapping additive sprites share geometry and material.
+  // Face them toward the camera in the vertex shader, just like Three's sprites.
+  const material=new T.MeshBasicMaterial({map:flame,color:0xffcb81,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec4 shape;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 mvPosition = modelViewMatrix[3];
+      mvPosition.xy += mat2(shape.z, shape.w, -shape.w, shape.z) * (position.xy * shape.xy);
+      mvPosition += modelViewMatrix * vec4(offset, 0.0);
+      gl_Position = projectionMatrix * mvPosition;
+    `)
+    shader.vertexShader='attribute vec3 offset;\n'+shader.vertexShader
   }
+  const quad=new T.PlaneGeometry(1,1)
   const sources=lights.map(({holder},i)=>{
-    const halo=sprite(holder,glow,0xff620e)
+    const halo=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff620e,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+    holder.add(halo)
     halo.scale.setScalar(4.3);halo.material.opacity=.53
-    const tongues=Array.from({length:8},()=>sprite(holder,flame,0xffcb81))
+    const geometry=new T.InstancedBufferGeometry()
+    geometry.index=quad.index
+    geometry.attributes={...quad.attributes}
+    geometry.instanceCount=8
+    geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.35,0),1)
+    const attribute=(name,size)=>{
+      const data=new T.InstancedBufferAttribute(new Float32Array(8*size),size).setUsage(T.DynamicDrawUsage)
+      geometry.setAttribute(name,data)
+      return data
+    }
+    const shape=attribute('shape',4),offset=attribute('offset',3),color=attribute('color',4)
+    holder.add(new T.Mesh(geometry,material))
     const light=i%2?null:new T.PointLight(0xff711e,48,9)
     if(light){holder.add(light);light.position.set(0,.24,.25)}
-    return {halo,light,tongues}
+    return {halo,light,shape,offset,color}
   })
   return t=>{
-    for(const [i,{light,tongues,halo}] of sources.entries()){
+    for(let i=0;i<sources.length;i++){
+      const {light,shape,offset,color,halo}=sources[i]
       if(light) light.intensity=78+8*Math.sin(t*15+i)+9*Math.cos(27*t)
       halo.material.opacity=.46+.055*Math.sin(t*7+i)
-      for(const [j,part] of tongues.entries()){
+      for(let j=0;j<8;j++){
         const p=(t*1.8+j*.125)%1
-        part.position.set(.18*Math.sin(7*t+j+i)*p,.065+p*.7,0)
-        part.scale.set(.4-p*.25,.64-p*.4,1)
-        part.material.rotation=.4*Math.cos(8*t+i+j)
-        part.material.opacity=(1-p)**1.5
+        const rotation=.4*Math.cos(8*t+i+j)
+        offset.setXYZ(j,.18*Math.sin(7*t+j+i)*p,.065+p*.7,0)
+        shape.setXYZW(j,.4-p*.25,.64-p*.4,Math.cos(rotation),Math.sin(rotation))
+        color.setXYZW(j,1,1,1,(1-p)**1.5)
       }
+      shape.needsUpdate=offset.needsUpdate=color.needsUpdate=true
     }
   }
 }
@@ -64,12 +87,14 @@ export function createWorld(canvas,assets){
   const cool=new T.DirectionalLight(0xa6ccff,1.72)
   cool.position.set(4,4,8);scene.add(cool)
   scene.add(key,fill,rim,firelight)
-  const lights=court(scene,assets)
+  const {lights,cull}=court(scene,assets)
   const flicker=fire(lights,glow)
   const hero=knight(scene,assets,glow),foe=knight(scene,assets,glow,true)
   const motes=[]
   for(let i=0;i<790;i++) motes.push((rand()-.5)*23,rand()*8,(rand()-.5)*23)
-  const sparks=new T.BufferGeometry();sparks.setAttribute('position',new T.Float32BufferAttribute(motes,3))
+  const sparks=new T.BufferGeometry();sparks.setAttribute('position',new T.Float32BufferAttribute(motes,3).setUsage(T.DynamicDrawUsage))
+  const sine=Float64Array.from({length:motes.length/3},(_,i)=>Math.sin(i))
+  const cosine=Float64Array.from({length:sine.length},(_,i)=>Math.cos(i))
   scene.add(new T.Points(sparks,new T.PointsMaterial({color:0xff9b32,size:.046,transparent:true,map:glow,depthWrite:false,blending:T.AdditiveBlending})))
   const contact=new T.PointLight(0xffb135,0,3.2);scene.add(contact)
   const fragments=new T.InstancedMesh(new T.BoxGeometry(.014,.014,.115),new T.MeshBasicMaterial({color:0xffb752}),38)
@@ -110,9 +135,11 @@ export function createWorld(canvas,assets){
     if(!title) foe.animate(e,duel,t,false,dt)
     flicker(t)
     const pos=sparks.attributes.position
+    const s=Math.sin(t)*.23*dt,c=Math.cos(t)*.23*dt
     for(let i=0;i<pos.count;i++){
-      pos.setY(i,(pos.getY(i)+dt*(.19+(i%7)*.067))%8)
-      pos.setX(i,pos.getX(i)+.23*dt*Math.sin(t+i))
+      const k=i*3
+      pos.array[k+1]=(pos.array[k+1]+dt*(.19+(i%7)*.067))%8
+      pos.array[k]+=s*cosine[i]+c*sine[i]
     }
     pos.needsUpdate=true
     if(sparkTime>0){
@@ -158,6 +185,7 @@ export function createWorld(canvas,assets){
       camera.position.y+=Math.sin(shake*79)*shake*.68
     }
     camera.lookAt(look)
+    cull(camera)
     renderer.render(scene,camera)
   }
   return {render,impact}

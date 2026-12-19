@@ -24,12 +24,36 @@ function surface(assets,key,tiles){
     color:key==='court'?0xbcbabc:0x797877,roughness:.78,metalness:.14})
 }
 
-// Reuse one draw call per stone type regardless of the number of fallen blocks.
+// Keep repeated meshes in their original, compact glTF buffers. Only unique
+// geometry needs baking. All placements and bounds are static in world space.
 function combine(group,scene){
-  const batches=new Map()
+  const placements=new Map()
   group.updateMatrixWorld(true)
   group.traverse(o=>{
     if(!o.isMesh) return
+    if(!placements.has(o.geometry)) placements.set(o.geometry,[])
+    placements.get(o.geometry).push(o)
+  })
+  const instances=[]
+  const batches=new Map()
+  for(const [geometry,objects] of placements){
+    const o=objects[0]
+    if(objects.length>1 && objects.every(item=>item.material===o.material)){
+      const source=geometry.clone()
+      source.deleteAttribute('tangent')
+      const mesh=new T.InstancedMesh(source,o.material,objects.length)
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.frustumCulled=false
+      mesh.matrixAutoUpdate=false
+      scene.add(mesh)
+      source.computeBoundingBox()
+      const bounds=objects.map(item=>source.boundingBox.clone().applyMatrix4(item.matrixWorld))
+      instances.push({mesh,bounds,matrices:objects.map(item=>item.matrixWorld),visible:new Int32Array(objects.length).fill(-1)})
+    }else{
+      for(const item of objects) bake(item)
+    }
+  }
+  function bake(o){
     const geometry=o.geometry.clone()
     // glTF positions are quantized to the unit cube. Expand them before baking transforms.
     for(const name of ['position','normal','uv']){
@@ -43,11 +67,32 @@ function combine(group,scene){
     geometry.applyMatrix4(o.matrixWorld)
     if(!batches.has(o.material)) batches.set(o.material,[])
     batches.get(o.material).push(geometry)
-  })
+  }
   for(const [material,list] of batches){
     const obj=new T.Mesh(mergeGeometries(list),material)
+    obj.matrixAutoUpdate=false
     scene.add(obj)
     list.forEach(geometry=>geometry.dispose())
+  }
+  const frustum=new T.Frustum(),projection=new T.Matrix4()
+  return camera=>{
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const {mesh,bounds,matrices,visible} of instances){
+      let count=0,changed=false
+      for(let i=0;i<bounds.length;i++){
+        if(!frustum.intersectsBox(bounds[i])) continue
+        if(visible[count]!==i){
+          mesh.setMatrixAt(count,matrices[i])
+          visible[count]=i
+          changed=true
+        }
+        count++
+      }
+      mesh.count=count
+      mesh.visible=count>0
+      if(changed) mesh.instanceMatrix.needsUpdate=true
+    }
   }
 }
 
@@ -149,7 +194,7 @@ export function court(scene,assets){
     const stone=block(masonry,Math.sin(a)*r,0,Math.cos(a)*r,rand()*.14,.038,.072)
     stone.rotation.set(rand(),rand()*4,rand()*.43)
   }
-  combine(masonry,scene)
+  const cull=combine(masonry,scene)
   const lights=[]
   for(const s of [-1,1]) for(const z of [-1,1]){
     for(const [x0,z0] of [[3,9.69],[9.69,3]]){
@@ -161,5 +206,5 @@ export function court(scene,assets){
       scene.add(holder);lights.push({holder,obj})
     }
   }
-  return lights
+  return {lights,cull}
 }
