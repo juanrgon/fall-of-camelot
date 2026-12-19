@@ -51,6 +51,11 @@ function flash(text){
   $('#tip').textContent=text;notice=elapsed+1.14
 }
 
+function tally(){
+  const count=duel.stage+(duel.result==='victory'?1:0)
+  return `${count} ${count===1?'enemy':'enemies'} defeated`
+}
+
 function onEvent(name){
   fx(name)
   if(name==='hit'||name==='hurt'){
@@ -64,6 +69,7 @@ function onEvent(name){
     finish=elapsed+1.23
     clearInput()
     if(name==='victory'){
+      $('#defeated').textContent=tally()
       stage=(duel.stage+1)%encounters.length
       save()
     }
@@ -80,6 +86,7 @@ function start(){
   $('#location').textContent=encounters[stage].place
   $('#name').textContent=encounters[stage].name
   duel=new Duel(stage,onEvent)
+  $('#defeated').textContent=tally()
   notice=0;started=elapsed;finish=0
   $('#tip').textContent=''
   hud()
@@ -110,11 +117,12 @@ function pause(){
 }
 function end(){
   finish=0
+  const score=`<p class="tally">${tally()}</p>`
   if(duel.result==='defeat'){
-    modal('The king falls',`<p>${duel.boss.name} still guards the way.</p><p>Wait for the last instant to roll. A missed blow leaves the knight exposed.</p>`,[['Try again',start],['Title screen',menu]])
+    modal('The king falls',`${score}<p>${duel.boss.name} still guards the way.</p><p>Wait for the last instant to roll. A missed blow leaves the knight exposed.</p>`,[['Try again',start],['Title screen',menu]])
   }else{
     const final=duel.stage===encounters.length-1
-    modal(final?'The last king':'Oath fulfilled',`<p>${lines[duel.stage]}</p>`,[[final?'Play again':'Press on',start],['Title screen',menu]])
+    modal(final?'The last king':'Oath fulfilled',`${score}<p>${lines[duel.stage]}</p>`,[[final?'Play again':'Press on',start],['Title screen',menu]])
   }
 }
 dialog.addEventListener('cancel',event=>{

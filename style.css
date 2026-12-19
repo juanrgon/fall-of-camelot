@@ -39,7 +39,9 @@ main p{font-size:clamp(19px,2.8svh,28px);line-height:1.34;color:#e0d6c5;margin:c
 @media(hover:hover) and (pointer:fine){button:hover{color:white;background-color:#483d32}.primary:hover{background:linear-gradient(90deg,#503925,#8a6334,#503925)}.text:hover{background:none;color:white}}
 .vitals{position:absolute;display:flex;align-items:center;gap:12px;top:calc(var(--edge) + env(safe-area-inset-top));left:calc(var(--edge) + env(safe-area-inset-left))}
 .vitals img{width:52px;height:52px;border-radius:50%;padding:7px;border:2px ridge #9f8053;background:#19120fe8;box-shadow:0 0 0 3px #15120f,0 2px 9px #000}
-.meters{width:min(32vw,400px)}
+.meters{position:relative;width:min(32vw,400px)}
+#defeated{position:absolute;left:0;top:calc(100% + 7px);font:500 18px Garamond,serif;color:#f5e0b1;white-space:nowrap;text-shadow:0 1px 3px #000,0 1px 8px #000,0 0 2px #000}
+.tally{font:500 18px Cinzel,serif;color:var(--gold)}
 .track{height:14px;background:#120b09d1;border:2px ridge #b19a6f;box-shadow:0 0 0 2px #100f0d,0 2px 8px #000}
 .track>div{height:100%;background:linear-gradient(#e6573e,#992318 55%,#551309);transform-origin:left;transition:transform 120ms}
 .energy{margin-top:9px;width:82%;height:11px}
@@ -81,6 +83,7 @@ dialog p{font-size:19px;line-height:1.28;margin:18px auto;color:#ded2bc}
   #location{top:25%}
   #tip{bottom:28%;font-size:17px}
   .vitals{gap:7px}.vitals img{height:40px;width:40px}.meters{width:min(41vw,300px)}.track{height:11px}.energy{height:9px;margin-top:6px}
+  #defeated{font-size:16px}
 }
 @media(max-aspect-ratio: 88/100){
   body.menu .vignette{background:linear-gradient(0deg,#090706f5,#15120e44 31%,#0b090b77 68%,#0b0b0a92),radial-gradient(ellipse,#0000 40%,#0007)}
