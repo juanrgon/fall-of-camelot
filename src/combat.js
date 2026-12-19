@@ -1,8 +1,8 @@
 export const encounters = [
-  {name:'Gareth, the Forsaken', place:'The Ash Gate', hp:110, speed:1.4, reach:2.45, attacks:['cleave','thrust']},
-  {name:'The Hollow Seneschal', place:'The Broken Keep', hp:145, speed:1.75, reach:2.5, attacks:['thrust','cleave','sweep']},
-  {name:'Gawain, Oathbreaker', place:'The Chapel of Cinders', hp:176, speed:1.92, reach:2.62, attacks:['sweep','thrust','cleave','thrust']},
-  {name:'Mordred, Heir of Ruin', place:'The Last Court', hp:225, speed:2.1, reach:2.75, attacks:['thrust','sweep','cleave','thrust','cleave']},
+  {name:'Gareth, the Forsaken', place:'The Ash Gate', hp:110, speed:1.4, reach:2.45, turn:2.65, power:1, tempo:1, attacks:['cleave','thrust']},
+  {name:'The Hollow Seneschal', place:'The Broken Keep', hp:145, speed:1.75, reach:2.56, turn:2.9, power:1.1, tempo:1.05, attacks:['thrust','cleave','sweep']},
+  {name:'Gawain, Oathbreaker', place:'The Chapel of Cinders', hp:185, speed:1.92, reach:2.72, turn:3.15, power:1.21, tempo:1.1, attacks:['sweep','thrust','cleave','thrust']},
+  {name:'Mordred, Heir of Ruin', place:'The Last Court', hp:235, speed:2.1, reach:2.86, turn:3.4, power:1.33, tempo:1.16, attacks:['thrust','sweep','cleave','thrust','cleave']},
 ]
 
 const attacks = {
@@ -13,6 +13,20 @@ const attacks = {
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const direction = (a,b) => Math.atan2(b.x-a.x,b.z-a.z)
 const clamp = (v,max) => Math.max(0,Math.min(max,v))
+
+// Turn along the shortest arc. Brake before reaching the target and take a step
+// when pivoting, so a knight can't slide backwards while tracking a flank.
+function turnToward(enemy,player,rate,dt){
+  const delta=direction(enemy,player)-enemy.yaw
+  const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
+  const target=Math.sign(angle)*Math.min(rate,Math.abs(angle)*6)
+  const acceleration=rate*6*dt
+  enemy.spin+=Math.max(-acceleration,Math.min(acceleration,target-enemy.spin))
+  const step=enemy.spin*dt
+  enemy.yaw+=step
+  enemy.walk+=Math.abs(step)*3.2
+  return Math.abs(angle-step)
+}
 
 function advance(unit, angle, step) {
   unit.x += Math.sin(angle)*step
@@ -25,7 +39,7 @@ function advance(unit, angle, step) {
 }
 
 function fighter(hp,z,yaw) {
-  return {hp,max:hp,x:0,z,yaw,action:'idle',time:0,flash:0,walk:0,moving:false}
+  return {hp,max:hp,x:0,z,yaw,spin:0,action:'idle',time:0,flash:0,walk:0,moving:false}
 }
 
 function set(unit,action) {
@@ -49,6 +63,8 @@ export class Duel {
   }
 
   get gap() { return distance(this.player,this.enemy) }
+
+  get enraged() { return this.stage===3 && this.enemy.hp<this.enemy.max*.5 }
 
   get movement() {
     return direction(this.player,this.enemy)-Math.atan2(this.axis.x,this.axis.y)
@@ -121,23 +137,28 @@ export class Duel {
       if (p.time>(heavy?1.04:.54)) set(p,'idle')
     }
 
-    const enraged=this.stage===3 && e.hp<e.max*.5
     if (e.action==='idle') {
-      e.yaw=direction(e,p)
+      const angle=turnToward(e,p,boss.turn,dt)
       if (this.gap>boss.reach-.36) {
-        const pace=boss.speed*(enraged?1.4:1)
+        const pace=boss.speed*(this.enraged?1.35:1)*Math.max(0,Math.cos(angle))
         advance(e,e.yaw,dt*pace)
         e.walk+=dt*pace*3.8
-        e.moving=true
-      } else {
+        e.moving=pace>.1
+      } else if (angle<.32 && Math.abs(e.spin)<1) {
         const kind=boss.attacks[this.cycle++%boss.attacks.length]
-        this.attack={...attacks[kind],kind}
-        if (enraged) this.attack.wind*=.84
+        const attack=attacks[kind]
+        this.attack={...attack,kind,
+          damage:Math.round(attack.damage*boss.power),
+          wind:attack.wind/boss.tempo*(this.enraged?.86:1),
+          recovery:attack.recovery/boss.tempo*(this.enraged?.79:1),
+        }
         set(e,'wind')
         this.emit('wind')
       }
     } else if (e.action==='wind') {
-      if (e.time<this.attack.wind*.55) e.yaw=direction(e,p)
+      // Once the weapon is raised, the direction is committed through recovery.
+      if (e.time<this.attack.wind*.48) turnToward(e,p,boss.turn*.44,dt)
+      else e.spin=0
       if (e.time>=this.attack.wind) {
         set(e,'strike')
         this.emit('swing')
@@ -155,7 +176,7 @@ export class Duel {
         } else this.emit('miss')
       }
       if (e.time>.32) set(e,'recover')
-    } else if (e.action==='recover' && e.time>this.attack.recovery*(enraged?.7:1)) set(e,'idle')
+    } else if (e.action==='recover' && e.time>this.attack.recovery) set(e,'idle')
     if (p.action==='stagger' && p.time>.36) set(p,'idle')
     if (this.gap<1.15) {
       const angle=direction(p,e), correction=(1.15-this.gap)/2

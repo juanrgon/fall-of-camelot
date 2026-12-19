@@ -45,6 +45,50 @@ test('death stops combat until a retry',()=>{
   assert.equal(d.player.hp,0)
 })
 
+test('turning to face a flanking player takes time before winding up',()=>{
+  for(const stage of encounters.keys()){
+    const d=new Duel(stage)
+    d.player.z=d.enemy.z-1.7
+    const initialZ=d.enemy.z
+    run(d,.45)
+    assert.equal(d.enemy.action,'idle')
+    assert.ok(d.enemy.yaw>0 && d.enemy.yaw<Math.PI/2)
+    assert.equal(d.enemy.z,initialZ)
+    run(d,1)
+    assert.equal(d.enemy.action,'wind')
+    assert.ok(Math.abs(d.enemy.yaw-Math.PI)<.35)
+  }
+})
+
+test('a committed cleave misses a player who slips behind the knight',()=>{
+  const d=new Duel(0)
+  d.player.z=d.enemy.z+1.7
+  run(d,.8)
+  assert.equal(d.enemy.action,'wind')
+  const locked=d.enemy.yaw
+  d.player.z=d.enemy.z-1.7
+  run(d,1.1)
+  assert.equal(d.enemy.action,'recover')
+  assert.equal(d.enemy.yaw,locked)
+  assert.equal(d.player.hp,100)
+})
+
+test('each successive knight hits harder and gives less warning on the same attack',()=>{
+  let previous
+  for(const stage of encounters.keys()){
+    const d=new Duel(stage)
+    d.cycle=d.boss.attacks.indexOf('cleave')
+    d.player.z=d.enemy.z+1.7
+    run(d,1.5)
+    if(previous){
+      assert.ok(d.player.hp<previous.player.hp)
+      assert.ok(d.attack.wind<previous.attack.wind)
+      assert.ok(d.enemy.hp>previous.enemy.hp)
+    }
+    previous=d
+  }
+})
+
 for(const [stage,boss] of encounters.entries()){
   test(`timed rolls and counterattacks can defeat ${boss.name}`,()=>{
     const d=new Duel(stage)

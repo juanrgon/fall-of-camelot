@@ -62,13 +62,70 @@ function circlet(dark){
   for(let i=0;i<12;i++){
     const node=new T.Group();node.rotation.y=i*Math.PI/6;crown.add(node)
     const point=new T.Mesh(tip,gold)
-    point.position.set(0,.014,.103);point.scale.y=i%2?.56:1
+    point.position.set(0,.014,.103);point.scale.y=(i%2?.56:1)*(dark?2.3:1)
     node.add(point)
     const jewel=new T.Mesh(gem,i%2?gold:inset)
     jewel.position.z=.106;jewel.scale.set(.76,1,.65);node.add(jewel)
   }
   crown.scale.z=1.18
   return crown
+}
+
+function regalia(body,glow){
+  const crest=new T.Group()
+  const metal=new T.MeshStandardMaterial({color:0xb78b45,metalness:.84,roughness:.32})
+  const ember=new T.SpriteMaterial({map:glow,color:0xff430f,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+  const eyes=new T.Group()
+  for(const s of [-1,1]){
+    const eye=new T.Sprite(ember)
+    eye.scale.set(.092,.031,1);eye.position.set(s*.044,-.045,.158)
+    eyes.add(eye)
+    // Swept iron vanes on the sides of the helm.
+    for(let i=0;i<5;i++){
+      const quill=new T.Shape()
+      quill.moveTo(0,0)
+      quill.bezierCurveTo(.024,.08,.078,.143,.074,.285)
+      quill.bezierCurveTo(.133,.157,.098,.082,.041,0)
+      const fin=new T.Mesh(new T.ExtrudeGeometry(quill,{depth:.007,bevelThickness:.002,bevelSize:.002,bevelSegments:1}),metal)
+      fin.position.set(s*(.09+i*.008),-.098+i*.006,-i*.016)
+      fin.scale.set(s,1-i*.086,1)
+      fin.rotation.set(-.25-i*.125,0,-s*i*.205)
+      crest.add(fin)
+    }
+  }
+  const cloth=new T.PlaneGeometry(1,1,24,28)
+  const fabric=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.94})
+  const cloak=new T.Mesh(cloth,fabric)
+  cloak.castShadow=true
+  body.add(crest,eyes,cloak)
+  const pos=cloth.attributes.position
+  const fray=Array.from({length:25},(_,i)=>.08*Math.sin(i*6.9)+.14*Math.sin(i*14.7)**6)
+  const shades=[0,0x172235,0x53231a,0x211717]
+  return (helm,stage,rage,t,lean,twist,moving)=>{
+    crest.visible=stage>=2
+    crest.position.copy(helm.position);crest.rotation.copy(helm.rotation)
+    crest.scale.setScalar(stage===3?1.12:1)
+    metal.color.setHex(stage===3?0x494244:0xb78b45)
+    metal.emissive.setHex(rage?0x621600:0)
+    eyes.visible=stage>=2
+    eyes.position.copy(helm.position);eyes.rotation.copy(helm.rotation)
+    ember.opacity=rage?1:stage===3?.86:.44
+    cloak.visible=stage>0
+    if(!cloak.visible) return
+    fabric.color.setHex(shades[stage])
+    const width=.5+stage*.18, length=.64+stage*.23
+    cloak.rotation.y=twist*.66
+    cloak.position.set(0,1.54-lean*.05,lean*.28)
+    for(let i=0;i<pos.count;i++){
+      const j=i%25,x=j/24-.5,y=Math.floor(i/25)/28
+      const folds=Math.sin(x*31+y*2+t*1.65)*(.014+y*.029)
+      pos.setXYZ(i,x*(.61+(width-.61)*y)+y*.09*Math.sin(t*2+y*4),
+        -y*length+fray[j]*y**9+.06*y*Math.sin(t*3+x*6),
+        -.18-.31*y-folds-y*y*(moving?.47:.14)+x*x*.33)
+    }
+    pos.needsUpdate=true
+    cloth.computeVertexNormals()
+  }
 }
 
 function weapon(model,kind){
@@ -105,6 +162,7 @@ export function knight(parent,assets,glow,enemy=false){
   })
   const material=model.getObjectByName('char1').material
   const helm=circlet(enemy)
+  const dress=enemy?regalia(body,glow):null
   body.add(helm)
   if(enemy) helm.scale.multiplyScalar(1.27)
   const kinds=enemy?['blade','mace','halberd','axe']:['blade']
@@ -134,7 +192,8 @@ export function knight(parent,assets,glow,enemy=false){
   function animate(f,duel,t,title){
     const {stage,attack}=duel
     const a=f.action, tick=f.time
-    const walking=f.moving, walk=walking?Math.sin(f.walk):0
+    const walking=f.moving, pivoting=enemy?f.spin/duel.boss.turn:0
+    const walk=Math.sin(f.walk)*(walking?1:Math.abs(pivoting)*.51)
     const roll=a==='roll'?clamp(tick/.51):0
     const tuck=Math.sin(Math.PI*roll)
     const fall=a==='dead'?smooth(tick/.95):0
@@ -154,10 +213,11 @@ export function knight(parent,assets,glow,enemy=false){
     const thrust=enemy&&attack?.kind==='thrust'
     const swing=raised-down
     const lean=(title?.018:.08)+.12*Number(walking)+down*.29-.19*hurt+.56*fall
-    const twist=(title?.08:.18)+swing*(overhead?.28:.79)
+    const twist=(title?.08:.18)+swing*(overhead?.28:.79)+pivoting*.25
     root.position.set(f.x,0,f.z)
     root.rotation.y=title?-.48:roll?duel.rollAngle:f.yaw
-    root.scale.setScalar(enemy?1.17+stage*.034:1.055)
+    root.scale.setScalar(enemy?1.11+stage*.09:1.055)
+    if(enemy) root.scale.x*=1+stage*.046
     pivot.position.y=1-.045*Math.abs(walk)-tuck*.49-.71*fall-.04*down
     pivot.rotation.x=roll*2*Math.PI+fall*1.12
     body.position.y=-1
@@ -166,7 +226,7 @@ export function knight(parent,assets,glow,enemy=false){
     pose('Spine01',lean*.8,twist*.68,0)
     pose('Spine',lean+Math.sin(t*2.4)*.016,twist,0)
     const nod=title?.14+Math.sin(t*.57)*.024:lean*.48
-    const glance=title?-.19+.041*Math.sin(t*.48):twist*.24
+    const glance=title?-.19+.041*Math.sin(t*.48):twist*.24+pivoting*.4
     pose('Head',nod,glance,hurt*.15)
     for(const sign of [-1,1]){
       const s=sign<0?'Right':'Left'
@@ -192,6 +252,7 @@ export function knight(parent,assets,glow,enemy=false){
     helm.visible=!enemy||stage===3
     helm.position.copy(head).add(aim.set(0,enemy?.192:.158,enemy?-.018:.04).applyEuler(euler.set(nod,glance,0)))
     helm.rotation.set(nod,glance,0)
+    if(enemy) dress(helm,stage,duel.enraged,t,lean,twist,walking)
     position('RightHand',hand);position('RightForeArm',elbow)
     hand.addScaledVector(aim.subVectors(hand,elbow).normalize(),.09)
     const weapon=weapons[enemy?stage:0]
@@ -213,6 +274,7 @@ export function knight(parent,assets,glow,enemy=false){
     healing.position.copy(head);healing.position.z-=.36;healing.intensity=heal*7
     if(enemy) material.color.setHex(palette[stage])
     material.emissive.setHex(0xff5621).multiplyScalar(f.flash*.85)
+    if(enemy && duel.enraged) material.emissive.r+=.055+.025*Math.sin(t*5)
   }
   return {root,animate}
 }

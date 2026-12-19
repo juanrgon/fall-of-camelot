@@ -138,7 +138,7 @@ export function createWorld(canvas,assets){
       back.set(Math.sin(angle),0,Math.cos(angle));side.set(back.z,0,-back.x)
       const shift=portrait?.91:1.25
       eye.set(p.x,portrait?3.17:2.66,p.z).addScaledVector(back,portrait?3.98:3.28).addScaledVector(side,shift)
-      target.set(p.x,duel.result==='defeat'?.72:1.12,p.z).addScaledVector(back,-Math.min(duel.gap,4.3)).addScaledVector(side,shift*.24)
+      target.set(p.x,duel.result==='defeat'?.72:1.12+duel.stage*.082,p.z).addScaledVector(back,-Math.min(duel.gap,4.3)).addScaledVector(side,shift*.24)
       const dist=Math.hypot(eye.x,eye.z)
       if(dist>9.72){eye.x*=9.72/dist;eye.z*=9.72/dist}
     }
