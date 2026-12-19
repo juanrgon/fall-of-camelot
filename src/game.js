@@ -27,6 +27,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 
 function clearInput(){
   held.clear()
+  duel.buffer=null
   touch.x=touch.y=duel.axis.x=duel.axis.y=0
   touch.id=null
   $('#stick i').style.transform=''

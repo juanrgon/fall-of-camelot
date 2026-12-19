@@ -3,6 +3,10 @@ Fall of Camelot | Third-party model and material sources
 The following resources are CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 Models have been optimized for the browser and posed, lit and animated in game.
 
+Movement: Quaternius, Universal Animation Library (Standard)
+https://quaternius.com/packs/universalanimationlibrary.html
+Retargeted and resampled for the two fighters.
+
 Vibeassets
 https://vibeassets.io/a/9h7odik5fl  Medieval guard captain
 https://vibeassets.io/a/lvj49vzlzd  Gothic plate knight

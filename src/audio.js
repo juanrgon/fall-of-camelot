@@ -48,7 +48,14 @@ function voice(hz,end,duration,amount,delay=0,air=false){
 
 export function fx(kind){
   if(!enabled || !context) return
-  if(kind==='hit'||kind==='hurt'){
+  if(kind==='step'||kind==='armorStep'){
+    const iron=kind==='armorStep'
+    const pitch=1+Math.random()*.14
+    voice((iron?104:138)*pitch,48,.19,.25)
+    voice(480*pitch,145,.16,.48,0,true)
+    voice(3400*pitch,1700,.16,iron?.18:.065,.042,true)
+    if(iron) voice(1130*pitch,920,.14,.03,.061)
+  }else if(kind==='hit'||kind==='hurt'){
     voice(154,44,.42,.95);voice(3500,600,.32,1.55,0,true)
     for(const pitch of [591,1190,1793,2647]) voice(pitch,pitch*.93,.68,.12)
   }else if(kind==='wind'){

@@ -6,6 +6,10 @@ export async function loadAssets(progress){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const images=new T.TextureLoader()
   const models=['guard','gothic','blade','axe','halberd','mace','large_castle_door','rock_moss_set_01','modular_fort_01','torch','tree']
+  const motion=fetch('/assets/motion.bin').then(async response=>{
+    if(!response.ok) throw new Error('Motion data unavailable')
+    return Float32Array.from(new Int16Array(await response.arrayBuffer()),v=>v/32767)
+  })
   const maps=['sky','court-base','court-norm','court-arm','court-height','ruin-base','ruin-norm','ruin-arm']
   let loaded=0
   const items=await Promise.all([...models,...maps].map(async key=>{
@@ -26,5 +30,5 @@ export async function loadAssets(progress){
     progress(++loaded/(models.length+maps.length))
     return [key,asset]
   }))
-  return Object.fromEntries(items)
+  return {...Object.fromEntries(items),motion:await motion}
 }

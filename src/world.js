@@ -77,7 +77,7 @@ export function createWorld(canvas,assets){
   const particles=Array.from({length:fragments.count},()=>({particle:new T.Object3D(),velocity:new T.Vector3()}))
   let shake=0,sparkTime=0,angle=0,lastStage=-1
   function impact(f,jolt){
-    shake=jolt?.145:0;sparkTime=.36
+    shake=jolt?.078:0;sparkTime=.36
     contact.position.set(f.x,1.32,f.z)
     fragments.visible=true
     for(const {particle,velocity} of particles){
@@ -95,6 +95,8 @@ export function createWorld(canvas,assets){
   }
   resize();window.addEventListener('resize',resize)
   const target=new T.Vector3(),eye=new T.Vector3(),side=new T.Vector3(),back=new T.Vector3()
+  const follow=new T.Vector3(),look=new T.Vector3()
+  let current
   function render(duel,t,dt,title){
     const p=duel.player,e=duel.enemy
     if(lastStage!==duel.stage){
@@ -103,9 +105,9 @@ export function createWorld(canvas,assets){
       fill.color.set([0xbccfe0,0x9eb8d9,0xe0c8ae,0xe0937c][lastStage])
       angle=0
     }
-    hero.animate(p,duel,t,title)
+    hero.animate(p,duel,t,title,dt)
     foe.root.visible=!title
-    if(!title) foe.animate(e,duel,t,false)
+    if(!title) foe.animate(e,duel,t,false,dt)
     flicker(t)
     const pos=sparks.attributes.position
     for(let i=0;i<pos.count;i++){
@@ -134,7 +136,9 @@ export function createWorld(canvas,assets){
     }else{
       firelight.intensity=0
       const desired=Math.atan2(p.x-e.x,p.z-e.z)
-      angle+=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle))*Math.min(1,dt*12)
+      if(current!==duel) angle=desired
+      const swivel=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle))*(1-Math.exp(-dt*11))
+      angle+=T.MathUtils.clamp(swivel,-dt*5.9,dt*5.9)
       back.set(Math.sin(angle),0,Math.cos(angle));side.set(back.z,0,-back.x)
       const shift=portrait?.91:1.25
       eye.set(p.x,portrait?3.17:2.66,p.z).addScaledVector(back,portrait?3.98:3.28).addScaledVector(side,shift)
@@ -143,12 +147,17 @@ export function createWorld(canvas,assets){
       if(dist>9.72){eye.x*=9.72/dist;eye.z*=9.72/dist}
     }
     for(const {holder,obj} of lights) holder.visible=obj.visible=eye.distanceToSquared(holder.position)>3.85
-    camera.position.copy(eye)
+    const snap=title||current!==duel
+    current=duel
+    follow.lerp(eye,snap?1:1-Math.exp(-dt*13))
+    look.lerp(target,snap?1:1-Math.exp(-dt*17))
+    camera.position.copy(follow)
     if(shake>0){
-      shake-=dt
-      camera.position.x+=(rand()-.5)*shake;camera.position.y+=(rand()-.5)*shake
+      shake=Math.max(0,shake-dt*.52)
+      camera.position.x+=Math.sin(shake*124)*shake*.53
+      camera.position.y+=Math.sin(shake*79)*shake*.68
     }
-    camera.lookAt(target)
+    camera.lookAt(look)
     renderer.render(scene,camera)
   }
   return {render,impact}

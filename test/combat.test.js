@@ -18,6 +18,35 @@ test('a swing commits stamina even on a miss, then stamina returns',()=>{
   assert.equal(d.stamina,100)
 })
 
+test('a late dodge input carries through recovery once, while an early one expires',()=>{
+  for(const late of [true,false]){
+    const d=new Duel()
+    d.act('slash')
+    run(d,late?.49:.18)
+    d.act('roll')
+    run(d,late?.12:.43)
+    assert.equal(d.player.action,late?'roll':'idle')
+    assert.equal(d.stamina,late?54:78)
+  }
+})
+
+test('movement accelerates and brakes without reversing instantly',()=>{
+  const d=new Duel()
+  d.axis.y=1
+  d.update(1/120)
+  const first=d.player.pace
+  run(d,.3)
+  assert.ok(first>0 && first<d.player.pace)
+  d.axis.y=-1
+  d.update(1/120)
+  assert.ok(d.player.vz<0)
+  run(d,.22)
+  assert.ok(d.player.vz>0)
+  d.axis.y=0
+  run(d,.35)
+  assert.ok(d.player.pace<.01)
+})
+
 test('a roll through the impact frame avoids the first cleave',()=>{
   for(const roll of [false,true]){
     const d=new Duel()

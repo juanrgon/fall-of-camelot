@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {movement} from './motion.js'
+import {mantle} from './mantle.js'
 
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const up=v(0,1,0)
@@ -7,10 +9,10 @@ const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 
 // Sample the actual moving blade instead of drawing a fixed arc around the fighter.
 function makeTrail(parent,enemy){
-  const samples=11,positions=new T.BufferAttribute(new Float32Array(samples*6),3)
+  const samples=7,positions=new T.BufferAttribute(new Float32Array(samples*6),3)
   const geometry=new T.BufferGeometry(),indices=[],colors=[]
   for(let i=0;i<samples;i++){
-    const fade=1-i/(samples-1),j=i*2
+    const fade=(1-i/(samples-1))**2,j=i*2
     colors.push(.04*fade,.03*fade,.01*fade,fade,fade,fade)
     if(i) indices.push(j-2,j-1,j,j,j-1,j+1)
   }
@@ -20,14 +22,14 @@ function makeTrail(parent,enemy){
   const mat=new T.MeshBasicMaterial({color:enemy?0xff7125:0xffdf9b,vertexColors:true,side:T.DoubleSide,blending:T.AdditiveBlending,transparent:true,depthWrite:false})
   const strip=new T.Mesh(geometry,mat)
   strip.frustumCulled=false;strip.visible=false;parent.add(strip)
-  mat.opacity=.42
+  mat.opacity=.17
   const point=v()
   return (from,to,active)=>{
     const starting=!strip.visible
     strip.visible=active
     if(!active) return
     positions.array.copyWithin(6,0,-6)
-    for(const [i,u] of [[0,.23],[1,1]]){
+    for(const [i,u] of [[0,.49],[1,1]]){
       point.copy(from).lerp(to,u)
       positions.setXYZ(i,point.x,point.y,point.z)
     }
@@ -101,7 +103,8 @@ function regalia(body,glow){
   const pos=cloth.attributes.position
   const fray=Array.from({length:25},(_,i)=>.08*Math.sin(i*6.9)+.14*Math.sin(i*14.7)**6)
   const shades=[0,0x172235,0x53231a,0x211717]
-  return (helm,stage,rage,t,lean,twist,moving)=>{
+  let drag=0
+  return (helm,stage,rage,t,shoulder,twist,pace,dt)=>{
     crest.visible=stage>=2
     crest.position.copy(helm.position);crest.rotation.copy(helm.rotation)
     crest.scale.setScalar(stage===3?1.12:1)
@@ -114,14 +117,17 @@ function regalia(body,glow){
     if(!cloak.visible) return
     fabric.color.setHex(shades[stage])
     const width=.5+stage*.18, length=.64+stage*.23
-    cloak.rotation.y=twist*.66
-    cloak.position.set(0,1.54-lean*.05,lean*.28)
+    drag=T.MathUtils.damp(drag,Math.min(1,pace/2),6,dt)
+    cloak.rotation.y=T.MathUtils.damp(cloak.rotation.y,twist*.66,8,dt)
+    cloak.position.copy(shoulder)
     for(let i=0;i<pos.count;i++){
       const j=i%25,x=j/24-.5,y=Math.floor(i/25)/28
       const folds=Math.sin(x*31+y*2+t*1.65)*(.014+y*.029)
+      const drop=y*length-fray[j]*y**9-.06*y*Math.sin(t*3+x*6)
+      const pool=Math.max(0,drop-shoulder.y+.04)
       pos.setXYZ(i,x*(.61+(width-.61)*y)+y*.09*Math.sin(t*2+y*4),
-        -y*length+fray[j]*y**9+.06*y*Math.sin(t*3+x*6),
-        -.18-.31*y-folds-y*y*(moving?.47:.14)+x*x*.33)
+        -drop+pool+Math.min(1,pool)*Math.abs(folds),
+        -.16-.31*y-folds-y*y*(.14+.33*drag)+x*x*.33+pool)
     }
     pos.needsUpdate=true
     cloth.computeVertexNormals()
@@ -145,8 +151,8 @@ function weapon(model,kind){
 }
 
 export function knight(parent,assets,glow,enemy=false){
-  const root=new T.Group(),pivot=new T.Group(),body=new T.Group()
-  parent.add(root);root.add(pivot);pivot.add(body)
+  const root=new T.Group(),body=new T.Group()
+  parent.add(root);root.add(body)
   const model=enemy?assets.gothic:assets.guard
   body.add(model)
   model.updateMatrixWorld(true)
@@ -158,9 +164,15 @@ export function knight(parent,assets,glow,enemy=false){
       o.material.envMapIntensity=enemy?1.35:1.25
       o.material.roughness=enemy?.91:.84
     }
-    if(o.isBone) bones[o.name]={node:o,rest:o.getWorldQuaternion(new T.Quaternion()),offset:o.getWorldPosition(v())}
+    if(o.isBone) bones[o.name]={node:o,rest:o.getWorldQuaternion(new T.Quaternion()),local:o.quaternion.clone()}
   })
-  const material=model.getObjectByName('char1').material
+  const bind=Object.values(bones)
+  const motion=movement(assets.motion,body,bones,enemy)
+  const headRotation=new T.Quaternion(),smoothAim=v()
+  let actor,orientation=0,weight=0
+  const skin=model.getObjectByName('char1')
+  const material=skin.material
+  const flow=enemy?null:mantle(skin,bones)
   const helm=circlet(enemy)
   const dress=enemy?regalia(body,glow):null
   body.add(helm)
@@ -178,7 +190,7 @@ export function knight(parent,assets,glow,enemy=false){
   shade.rotation.x=-Math.PI/2;shade.position.y=.028;root.add(shade)
 
   const worldQ=new T.Quaternion(),temp=new T.Quaternion(),delta=new T.Quaternion()
-  const euler=new T.Euler(),aim=v(),hand=v(),elbow=v(),head=v()
+  const euler=new T.Euler(),aim=v(),hand=v(),elbow=v(),head=v(),shoulder=v()
   function pose(name,x,y,z){
     const bone=bones[name]
     delta.setFromEuler(euler.set(x,y,z,'YXZ'))
@@ -189,14 +201,12 @@ export function knight(parent,assets,glow,enemy=false){
     return body.worldToLocal(bones[name].node.getWorldPosition(out))
   }
   const palette=[0xd8d4ce,0x99b5ca,0xd6b789,0xab8f85]
-  function animate(f,duel,t,title){
+  function animate(f,duel,t,title,dt){
     const {stage,attack}=duel
     const a=f.action, tick=f.time
-    const walking=f.moving, pivoting=enemy?f.spin/duel.boss.turn:0
-    const walk=Math.sin(f.walk)*(walking?1:Math.abs(pivoting)*.51)
-    const roll=a==='roll'?clamp(tick/.51):0
-    const tuck=Math.sin(Math.PI*roll)
-    const fall=a==='dead'?smooth(tick/.95):0
+    const pivoting=enemy?f.spin/duel.boss.turn:0
+    weight=T.MathUtils.damp(weight,Math.min(1,f.pace/2.5),12,dt)
+    const walk=Math.sin(f.walk)*Math.max(weight,Math.abs(pivoting)*.51)
     const heavy=a==='heavy',striking=heavy||a==='slash'
     const wind=a==='wind'?clamp(tick/attack.wind):0
     const ready=a==='wind'?smooth(wind*1.33):0
@@ -212,15 +222,19 @@ export function knight(parent,assets,glow,enemy=false){
     const overhead=enemy?attack?.kind==='cleave':heavy
     const thrust=enemy&&attack?.kind==='thrust'
     const swing=raised-down
-    const lean=(title?.018:.08)+.12*Number(walking)+down*.29-.19*hurt+.56*fall
+    const lean=(title?.018:.08)+.12*weight+down*.29-.19*hurt
     const twist=(title?.08:.18)+swing*(overhead?.28:.79)+pivoting*.25
     root.position.set(f.x,0,f.z)
-    root.rotation.y=title?-.48:roll?duel.rollAngle:f.yaw
+    const yaw=title?-.48:a==='roll'&&duel.tumble?duel.rollAngle:f.yaw
+    const reset=actor!==f
+    actor=f
+    const deltaYaw=Math.atan2(Math.sin(yaw-orientation),Math.cos(yaw-orientation))
+    orientation=reset||enemy?yaw:orientation+deltaYaw*(1-Math.exp(-dt*(a==='roll'?26:16)))
+    if(flow) flow(f,t,dt,reset?0:Math.sin(deltaYaw))
+    root.rotation.y=orientation
     root.scale.setScalar(enemy?1.11+stage*.09:1.055)
     if(enemy) root.scale.x*=1+stage*.046
-    pivot.position.y=1-.045*Math.abs(walk)-tuck*.49-.71*fall-.04*down
-    pivot.rotation.x=roll*2*Math.PI+fall*1.12
-    body.position.y=-1
+    for(const bone of bind) bone.node.quaternion.copy(bone.local)
     body.getWorldQuaternion(worldQ)
     pose('Spine02',lean*.4,twist*.32,0)
     pose('Spine01',lean*.8,twist*.68,0)
@@ -230,10 +244,6 @@ export function knight(parent,assets,glow,enemy=false){
     pose('Head',nod,glance,hurt*.15)
     for(const sign of [-1,1]){
       const s=sign<0?'Right':'Left'
-      const stride=sign*walk*.58
-      pose(s+'UpLeg',stride-sign*.11-tuck*1.35-fall*.7,sign*.06,sign*.055)
-      pose(s+'Leg',stride*.84+Math.max(0,stride)*.49+tuck*1.16,sign*.06,sign*.054)
-      pose(s+'Foot',stride*.33,sign*.085,0)
       const drop=enemy?.16:1.11
       if(sign===1){
         pose('LeftArm',walk*.29-.23+.53*raised-.83*heal,twist, -drop+.09+raised*.42)
@@ -248,24 +258,30 @@ export function knight(parent,assets,glow,enemy=false){
         }
       }
     }
+    aim.set(-.72-raised*(overhead?-.7:.95)+down*1.68,
+      .56+raised*(thrust?-.69:1.5)-down*.81,1.1+down*.84-raised*(thrust?-.37:1.55)).normalize()
+    if(title){
+      aim.set(-.39,1,-.07).normalize()
+      headRotation.setFromEuler(euler.set(nod,glance,0))
+    }else motion(f,duel,t,dt,aim,headRotation)
+    smoothAim.lerp(aim,reset?1:1-Math.exp(-dt*(striking||a==='strike'?78:31))).normalize()
     position('Head',head)
     helm.visible=!enemy||stage===3
-    helm.position.copy(head).add(aim.set(0,enemy?.192:.158,enemy?-.018:.04).applyEuler(euler.set(nod,glance,0)))
-    helm.rotation.set(nod,glance,0)
-    if(enemy) dress(helm,stage,duel.enraged,t,lean,twist,walking)
+    helm.position.copy(head).add(aim.set(0,enemy?.192:.158,enemy?-.018:.04).applyQuaternion(headRotation))
+    helm.quaternion.copy(headRotation)
+    if(enemy){
+      dress(helm,stage,duel.enraged,t,position('neck',shoulder),twist,f.pace,dt)
+    }
     position('RightHand',hand);position('RightForeArm',elbow)
     hand.addScaledVector(aim.subVectors(hand,elbow).normalize(),.09)
     const weapon=weapons[enemy?stage:0]
     for(const w of weapons) w.visible=w===weapon
     weapon.position.copy(hand)
-    aim.set(-.72-raised*(overhead?-.7:.95)+down*1.68,
-      .56+raised*(thrust?-.69:1.5)-down*.81,1.1+down*.84-raised*(thrust?-.37:1.55)).normalize()
-    if(title) aim.set(-.39,1,-.07).normalize()
-    weapon.quaternion.setFromUnitVectors(up,aim)
+    weapon.quaternion.setFromUnitVectors(up,smoothAim)
     if(title) weapon.rotateY(-.32)
-    tip.copy(hand).addScaledVector(aim,enemy?[1.37,1.23,1.65,1.65][stage]:1.37)
+    tip.copy(hand).addScaledVector(smoothAim,enemy?[1.37,1.23,1.65,1.65][stage]:1.37)
     trail(hand,tip,a==='strike'||(striking&&blow>.26&&blow<.71))
-    heat.position.copy(hand).addScaledVector(aim,1.09)
+    heat.position.copy(hand).addScaledVector(smoothAim,1.09)
     halo.position.copy(heat.position)
     const warning=a==='wind'||a==='strike'
     halo.visible=warning;halo.scale.setScalar(.68+wind*1.37)
