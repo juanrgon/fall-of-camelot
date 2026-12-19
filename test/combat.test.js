@@ -59,6 +59,23 @@ test('a roll through the impact frame avoids the first cleave',()=>{
   }
 })
 
+test('strafing in either direction maintains range and faces a stationary target',()=>{
+  for(const side of [-1,1]){
+    const d=new Duel()
+    d.enemy.z=0;d.player.z=2
+    d.axis.x=side
+    run(d,.7)
+    assert.ok(d.player.x*side>1.6)
+    assert.ok(Math.abs(d.gap-2)<1e-6)
+    assert.ok(Math.abs(Math.sin(d.player.yaw)+d.player.x/d.gap)<1e-6)
+    assert.equal(d.stamina,100)
+    d.axis.x=-side
+    run(d,.4)
+    assert.ok(Math.abs(d.gap-2)<1e-6)
+    assert.ok(d.player.sideways*side<0)
+  }
+})
+
 test('healing is capped and each draught is consumed once',()=>{
   const d=new Duel()
   assert.equal(d.act('heal'),false)

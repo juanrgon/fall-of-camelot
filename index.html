@@ -39,9 +39,9 @@
     <div id="location"></div>
     <div id="boss"><div id="name"></div><div class="track"><div id="blood"></div></div></div>
     <div id="tip" role="status"></div>
-    <div id="keys"><span>WASD &nbsp; Move</span><span>J &nbsp; Slash</span><span>K &nbsp; Heavy</span><span>Space &nbsp; Dodge</span><span>F &nbsp; Heal <b></b></span></div>
+    <div id="keys"><span>W/S &nbsp; Move</span><span>A/D &nbsp; Strafe</span><span>J &nbsp; Slash</span><span>K &nbsp; Heavy</span><span>Space &nbsp; Dodge</span><span>F &nbsp; Heal <b></b></span></div>
     <div id="touch">
-      <div id="stick" aria-label="Drag to move"><i></i></div>
+      <div id="stick" aria-label="Drag up or down to move, left or right to strafe"><i></i></div>
       <button data-action="slash" aria-label="Slash"><svg><use href="#sword"/></svg></button>
       <button data-action="heavy" aria-label="Heavy attack"><svg><use href="#heavy"/></svg></button>
       <button data-action="roll" aria-label="Dodge"><svg><use href="#roll"/></svg></button>
@@ -70,17 +70,16 @@
     <div id="options"></div>
   </dialog>
   <template id="instructions">
-    <p>Survive an endless succession of duels. Mordred returns every fourth fight. Death ends your run.</p>
-    <p>Choose a blessing after each victory. Health, flasks and blessings carry between duels until you die.</p>
-    <p>Lifetime kills unlock permanent heirlooms. Equip one before a new run. Your progress is saved in this browser.</p>
+    <p class="touch-guide">Drag the left stick to move. Slide it sideways to strafe around your foe. Tap the buttons on the right with your other thumb.</p>
+    <p class="key-guide">Move in or back with W/S. Strafe around your foe with A/D. The arrow keys work too.</p>
     <div class="moves">
-      <div><svg><use href="#sword"/></svg><strong>Slash</strong><span>J or click</span></div>
-      <div><svg><use href="#heavy"/></svg><strong>Heavy blow</strong><span>K or right click</span></div>
-      <div><svg><use href="#roll"/></svg><strong>Dodge</strong><span>Space</span></div>
-      <div><svg><use href="#flask"/></svg><strong>Heal</strong><span>F · Use a flask</span></div>
+      <div><svg><use href="#sword"/></svg><strong>Slash</strong><span class="touch-guide">Quick strike</span><span class="key-guide">J or click</span></div>
+      <div><svg><use href="#heavy"/></svg><strong>Heavy blow</strong><span class="touch-guide">Slower, harder hit</span><span class="key-guide">K or right click</span></div>
+      <div><svg><use href="#roll"/></svg><strong>Dodge</strong><span class="touch-guide">Aim with the stick</span><span class="key-guide">Space</span></div>
+      <div><svg><use href="#flask"/></svg><strong>Heal</strong><span class="touch-guide">Use a flask</span><span class="key-guide">F</span></div>
     </div>
-    <p>Move with WASD, arrow keys or the left stick. Arthur faces his foe automatically. Once a knight raises his weapon, dodge past him and strike before he turns.</p>
-    <p>The red bar is life. The green bar is stamina. Rest between swings to recover it.</p>
+    <p>Arthur always faces his foe. Dodge as the weapon comes down, then strike before the knight turns. Rest between swings to refill the green stamina bar.</p>
+    <p>Choose a blessing after each win. Mordred returns every fourth duel. Death ends your run, but unlocked heirlooms are yours to keep.</p>
   </template>
 </body>
 </html>

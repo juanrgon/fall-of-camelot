@@ -58,6 +58,10 @@ function turnToward(enemy,player,rate,dt){
 function advance(unit, angle, step) {
   unit.x += Math.sin(angle)*step
   unit.z += Math.cos(angle)*step
+  constrain(unit)
+}
+
+function constrain(unit){
   const radius = Math.hypot(unit.x,unit.z)
   if (radius>7.35) {
     unit.x *= 7.35/radius
@@ -80,6 +84,29 @@ function travel(f,angle,pace,dt,acceleration){
   f.walk+=dt*f.pace*2.7
 }
 
+// Smooth in target-relative space. Integrating the sideways component as an
+// arc keeps a circle from spiralling outward, even while braking or reversing.
+function strafe(p,enemy,input,dt){
+  const magnitude=Math.hypot(input.x,input.y)
+  const moving=p.action==='idle' && magnitude>.12
+  const speed=moving?3.65/Math.max(1,magnitude):0
+  const response=1-Math.exp(-dt*(moving?13:20))
+  p.forward+=(input.y*speed-p.forward)*response
+  p.sideways+=(input.x*speed-p.sideways)*response
+  const {x,z}=p
+  if(p.action==='idle'){
+    const radius=Math.max(1.15,distance(p,enemy)-p.forward*dt)
+    const angle=direction(enemy,p)+p.sideways*dt/radius
+    p.x=enemy.x+Math.sin(angle)*radius
+    p.z=enemy.z+Math.cos(angle)*radius
+    constrain(p)
+  }
+  p.vx=(p.x-x)/dt;p.vz=(p.z-z)/dt
+  p.pace=Math.hypot(p.vx,p.vz)
+  p.walk+=dt*p.pace*2.7
+  p.yaw=direction(p,enemy)
+}
+
 function impulse(f,angle,distance){
   f.recoil=distance
   f.recoilAngle=angle
@@ -98,6 +125,8 @@ export class Duel {
     this.boss = opponent(this.stage,run)
     this.stats = stats(run)
     this.player = fighter(this.stats.hp,3.7,Math.PI)
+    this.player.forward=0
+    this.player.sideways=0
     this.player.hp=run.hp
     this.enemy = fighter(this.boss.hp,-4.4,0)
     this.stamina = 100
@@ -183,10 +212,7 @@ export class Duel {
     }
     this.regen-=dt
     if (this.regen<=0) this.stamina=clamp(this.stamina+dt*this.stats.regen,100)
-    p.yaw=direction(p,e)
-    const speed=Math.min(1,Math.hypot(this.axis.x,this.axis.y))
-    const walking=p.action==='idle' && speed>.12
-    travel(p,this.movement,walking?speed*3.65:0,dt,walking?13:20)
+    strafe(p,e,this.axis,dt)
     if (p.action==='roll') {
       if (p.time<.51){
         const push=Math.sin(Math.PI*p.time/.51)

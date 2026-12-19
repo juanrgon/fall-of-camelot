@@ -252,7 +252,8 @@ function stickInput(e){
   const rect=stick.getBoundingClientRect()
   const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2
   const radius=rect.width*.31,scale=Math.max(Math.hypot(x,y),radius)
-  touch.x=x/scale;touch.y=-y/scale
+  // A small vertical wobble shouldn't pull a strafing thumb into the enemy.
+  touch.x=x/scale;touch.y=Math.abs(y)<Math.abs(x)*.18?0:-y/scale
   $('#stick i').style.transform=`translate(${touch.x*radius}px,${-touch.y*radius}px)`
 }
 stick.onpointerdown=e=>{

@@ -66,6 +66,11 @@ dialog p{font-size:19px;line-height:1.28;margin:18px auto;color:#ded2bc}
 .moves div{display:flex;align-items:center;text-align:left;gap:10px;font-size:18px}
 .moves span{margin-left:auto;color:#c9b999}
 .moves svg{color:var(--gold)}
+.touch-guide{display:none}
+@media(any-pointer:coarse){
+  .key-guide{display:none}
+  .touch-guide{display:block}
+}
 #options{margin-top:23px}
 .shrine{width:min(94vw,570px)}
 .shrine h2{font-size:clamp(22px,5.5vw,32px)}
@@ -93,7 +98,7 @@ dialog p{font-size:19px;line-height:1.28;margin:18px auto;color:#ded2bc}
   .shrine h2{margin-top:0}.shrine #options{margin-top:13px}
   .gifts button{gap:12px;padding:11px 12px;font-size:15px}.gifts small{font-size:16px}
 }
-@media(pointer:coarse),(max-width:800px){
+@media(any-pointer:coarse),(max-width:800px){
   #keys{display:none}
   #touch{display:block;--pad:clamp(52px,8vmin,72px);--bottom:calc(17px + env(safe-area-inset-bottom));--right:calc(20px + env(safe-area-inset-right))}
   #touch button,#stick{position:absolute;pointer-events:auto}
