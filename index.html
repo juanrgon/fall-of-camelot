@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#131313">
+  <title>Fall of Camelot</title>
+  <meta name="description" content="Take up Excalibur as King Arthur. Survive four duels in the ruins of Camelot.">
+  <link rel="icon" href="/crown.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/src/game.js"></script>
+</head>
+<body>
+  <canvas id="world" aria-label="Arthur's last stand"></canvas>
+  <div class="grain"></div><div class="vignette"></div><div id="wound"></div>
+  <svg class="defs" aria-hidden="true">
+    <symbol id="sword" viewBox="0 0 32 32"><path d="M7 22L23 4L30 2L28 9L10 25M5 18L14 27M3 29L9 23M9 23L26 6M2 28L5 30"/></symbol>
+    <symbol id="heavy" viewBox="0 0 32 32"><path d="M12 21L7 10L16 1L25 10L20 21L16 24ZM16 2V30M7 23H25M13 30H19M11 10L16 20L21 10"/></symbol>
+    <symbol id="roll" viewBox="0 0 32 32"><path d="M4 12A12 12 0 1 1 6 24M2 6L4 13L11 10M13 12L21 16L13 21"/></symbol>
+    <symbol id="flask" viewBox="0 0 32 32"><path d="M12 2H20V10Q34 26 20 29H12Q-2 26 12 10ZM10 7H22M7 19Q12 16 16 19T25 19M14 25H18"/></symbol>
+    <symbol id="audio" viewBox="0 0 32 32"><path d="M4 12H9L17 5V27L9 20H4ZM21 11Q26 16 21 21M25 7Q33 16 25 25"/></symbol>
+    <symbol id="silent" viewBox="0 0 32 32"><path d="M4 12H9L17 5V27L9 20H4ZM22 12L30 20M30 12L22 20"/></symbol>
+    <symbol id="bars" viewBox="0 0 32 32"><path d="M10 6V26M22 6V26" stroke-width="4"/></symbol>
+    <symbol id="close" viewBox="0 0 32 32"><path d="M6 6L26 26M6 26L26 6"/></symbol>
+  </svg>
+  <div id="hud" hidden>
+    <div class="vitals">
+      <img src="/crown.svg" alt="">
+      <div class="meters"><div class="track"><div id="health"></div></div><div class="track energy"><div id="stamina"></div></div></div>
+    </div>
+    <div id="location"></div>
+    <div id="boss"><div id="name"></div><div class="track"><div id="blood"></div></div></div>
+    <div id="tip" role="status"></div>
+    <div id="keys"><span>WASD &nbsp; Move</span><span>J &nbsp; Slash</span><span>K &nbsp; Heavy</span><span>Space &nbsp; Dodge</span><span>F &nbsp; Heal <b></b></span></div>
+    <div id="touch">
+      <div id="stick" aria-label="Drag to move"><i></i></div>
+      <button data-action="slash" aria-label="Slash"><svg><use href="#sword"/></svg></button>
+      <button data-action="heavy" aria-label="Heavy attack"><svg><use href="#heavy"/></svg></button>
+      <button data-action="roll" aria-label="Dodge"><svg><use href="#roll"/></svg></button>
+      <button data-action="heal" aria-label="Heal"><svg><use href="#flask"/></svg><b></b></button>
+    </div>
+  </div>
+  <nav>
+    <button id="sound" aria-label="Sound" aria-pressed="true"><svg><use href="#audio"/></svg></button>
+    <button id="pause" aria-label="Pause" hidden><svg><use href="#bars"/></svg></button>
+  </nav>
+  <main id="title">
+    <div class="royal"><img src="/crown.svg" alt=""></div>
+    <h1><span>Fall of</span>Camelot</h1>
+    <div class="rule"><i></i></div>
+    <p>The Round Table lies broken.<br>One last oath binds its king.</p>
+    <button id="begin" class="primary" disabled>Loading</button>
+    <button id="guide" class="text">How to play</button>
+    <p id="failure" hidden></p>
+  </main>
+  <dialog aria-labelledby="heading">
+    <img src="/crown.svg" alt="">
+    <h2 id="heading"></h2>
+    <div class="rule"><i></i></div>
+    <div id="detail"></div>
+    <div id="options"></div>
+  </dialog>
+  <template id="instructions">
+    <p>Defeat three fallen knights, then face Mordred. Each victory saves your place and restores your strength.</p>
+    <div class="moves">
+      <div><svg><use href="#sword"/></svg><strong>Slash</strong><span>J or click</span></div>
+      <div><svg><use href="#heavy"/></svg><strong>Heavy blow</strong><span>K or right click</span></div>
+      <div><svg><use href="#roll"/></svg><strong>Dodge</strong><span>Space</span></div>
+      <div><svg><use href="#flask"/></svg><strong>Heal</strong><span>F · 3 per duel</span></div>
+    </div>
+    <p>Move with WASD, arrow keys or the left stick. Arthur faces his foe automatically. Dodge when the blade flashes, then strike while the knight recovers.</p>
+    <p>The red bar is life. The green bar is stamina. Rest between swings to recover it.</p>
+  </template>
+</body>
+</html>

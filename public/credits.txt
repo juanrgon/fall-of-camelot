@@ -1,0 +1,24 @@
+Fall of Camelot | Third-party model and material sources
+
+The following resources are CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Models have been optimized for the browser and posed, lit and animated in game.
+
+Vibeassets
+https://vibeassets.io/a/9h7odik5fl  Medieval guard captain
+https://vibeassets.io/a/lvj49vzlzd  Gothic plate knight
+https://vibeassets.io/a/i6qxdomxi0  Longsword
+https://vibeassets.io/a/w0umqlvbge  Battle axe
+https://vibeassets.io/a/9yha5i4god  Flanged mace
+https://vibeassets.io/a/o0fkqkk0at  Halberd
+https://vibeassets.io/a/dpu20123ja  Wall torch
+https://vibeassets.io/a/g3nh7h52s2  Standing dead pine
+
+Poly Haven
+https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/large_castle_door
+https://polyhaven.com/a/modular_fort_01
+https://polyhaven.com/a/monastery_stone_floor
+https://polyhaven.com/a/medieval_blocks_03
+https://polyhaven.com/a/approaching_storm
+
+Fonts: Cinzel and EB Garamond under the SIL Open Font License, see accompanying OFL files.
