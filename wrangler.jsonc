@@ -1,0 +1,9 @@
+{
+  "name": "fall-of-camelot-duels",
+  "main": "server/duels.js",
+  "compatibility_date": "2026-04-07",
+  "workers_dev": true,
+  "vars": { "ORIGIN": "https://fall-of-camelot.vercel.app" },
+  "durable_objects": { "bindings": [{ "name": "DUELS", "class_name": "Arena" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Arena"] }]
+}
