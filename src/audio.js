@@ -48,7 +48,9 @@ function voice(hz,end,duration,amount,delay=0,air=false){
 
 export function fx(kind){
   if(!enabled || !context) return
-  if(kind==='step'||kind==='armorStep'){
+  if(kind==='equip'){
+    voice(330,330,.58,.19);voice(495,495,.7,.12,.075)
+  }else if(kind==='step'||kind==='armorStep'){
     const iron=kind==='armorStep'
     const pitch=1+Math.random()*.14
     voice((iron?104:138)*pitch,48,.19,.25)

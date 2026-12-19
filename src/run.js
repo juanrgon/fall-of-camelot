@@ -10,17 +10,25 @@ export const gifts={
   vengeance:{name:'Oathbreaker',icon:'sword',text:'Deal 15 extra damage when striking from behind.'},
 }
 
-export function newRun(defeated=0){
-  return {defeated,hp:100,flasks:3,levels:{},offers:[],seed:Math.floor(Math.random()*2**32)}
+export const heirlooms={
+  pendant:{name:'Pendragon’s heart',icon:'heart',kills:1,text:'Start with 15 extra max HP.'},
+  grail:{name:'Chalice of Avalon',icon:'flask',kills:3,text:'Start with one extra healing flask.'},
+  spur:{name:'Silver spurs',icon:'roll',kills:6,text:'Every dodge costs 4 less stamina.'},
+  fang:{name:'Dragon’s fang',icon:'sword',kills:10,text:'Deal 8 extra damage when striking from behind.'},
 }
 
-export function stats({levels}){
+export function newRun(defeated=0,heirloom=null){
+  const run={defeated,heirloom,flasks:heirloom==='grail'?4:3,levels:{},offers:[],seed:Math.floor(Math.random()*2**32)}
+  return {...run,hp:stats(run).hp}
+}
+
+export function stats({levels,heirloom}){
   const rank=key=>levels[key]||0
   return {
-    hp:100+20*rank('heart'),heal:44+8*rank('spring'),
+    hp:100+(heirloom==='pendant'?15:0)+20*rank('heart'),heal:44+8*rank('spring'),
     slash:20+6*rank('edge'),heavy:40+12*rank('weight'),
-    regen:32+7*rank('breath'),armor:4*rank('mail'),roll:24-5*rank('step'),
-    leech:2*rank('blood'),backstab:15*rank('vengeance'),
+    regen:32+7*rank('breath'),armor:4*rank('mail'),roll:24-(heirloom==='spur'?4:0)-5*rank('step'),
+    leech:2*rank('blood'),backstab:15*rank('vengeance')+(heirloom==='fang'?8:0),
   }
 }
 
@@ -43,12 +51,13 @@ export function claim(run,key){
 
 export function restore(data,legacyStage){
   const fromLegacy=[1,2,3].includes(legacyStage)?legacyStage:0
-  if(!data) return {run:newRun(fromLegacy),best:fromLegacy}
-  const {run,best}=JSON.parse(data)
+  const {run,best,kills=best,equipped=kills?'pendant':null}=data?JSON.parse(data):{run:newRun(fromLegacy),best:fromLegacy}
   if(!Number.isSafeInteger(best)||best<0||!Number.isSafeInteger(run.defeated)||run.defeated<0||
     !Number.isInteger(run.seed)||!Number.isInteger(run.flasks)||run.flasks<0||
     ![0,3].includes(run.offers.length)||!run.offers.every(k=>Object.hasOwn(gifts,k))||
     !Object.entries(run.levels).every(([k,n])=>Object.hasOwn(gifts,k)&&Number.isSafeInteger(n)&&n>0)||
     !Number.isFinite(run.hp)||run.hp<=0||run.hp>stats(run).hp) throw new Error('Invalid run')
-  return {run,best}
+  const total=Number.isSafeInteger(kills)?Math.max(kills,best,run.defeated):Math.max(best,run.defeated)
+  const choice=heirlooms[equipped]?.kills<=total?equipped:total?'pendant':null
+  return {run:run.defeated?run:newRun(0,choice),best,kills:total,equipped:choice}
 }

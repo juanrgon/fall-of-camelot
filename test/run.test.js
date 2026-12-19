@@ -48,3 +48,36 @@ test('a legacy checkpoint migrates only once and death keeps the record',()=>{
   assert.equal(restart.run.defeated,0)
   assert.equal(restart.best,3)
 })
+
+test('old records grant heirlooms without altering a saved fight',()=>{
+  const active={...newRun(2),hp:43,flasks:1,levels:{weight:1}}
+  const migrated=restore(JSON.stringify({run:active,best:4}))
+  assert.equal(migrated.kills,4)
+  assert.equal(migrated.equipped,'pendant')
+  assert.deepEqual(migrated.run,active)
+  assert.equal(restore(JSON.stringify(migrated)).kills,4)
+})
+
+test('earned heirlooms persist independently of blessings and best streak',()=>{
+  const saved={run:newRun(),best:2,kills:3,equipped:'grail'}
+  const {run,kills,equipped}=restore(JSON.stringify(saved))
+  assert.equal(kills,3)
+  assert.equal(equipped,'grail')
+  assert.equal(new Duel(run).flasks,4)
+  assert.equal(run.hp,100)
+  assert.deepEqual(run.levels,{})
+  const locked=restore(JSON.stringify({...saved,equipped:'fang'}))
+  assert.equal(locked.run.hp,115)
+  assert.equal(stats(locked.run).backstab,0)
+})
+
+test('heirlooms modify dodge costs and attacks from behind in combat',()=>{
+  const agile=new Duel(newRun(0,'spur'))
+  agile.act('roll')
+  assert.equal(agile.stamina,80)
+  const ambush=new Duel(newRun(0,'fang'))
+  ambush.player.z=ambush.enemy.z-1.6
+  ambush.act('slash')
+  for(let i=0;i<30;i++) ambush.update(1/120)
+  assert.equal(ambush.enemy.max-ambush.enemy.hp,28)
+})

@@ -3,7 +3,8 @@
 :root{--gold:#daba7b;--ivory:#f0e6d2;--edge:clamp(16px,3.5vmin,44px);font:20px Garamond,serif;color:var(--ivory);background:#100f0e;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none}
+dialog,dialog button{touch-action:pan-y}
 body{height:100dvh;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #world,.vignette,.grain,#wound,#hud{position:fixed;inset:0;width:100%;height:100%}
 #world,#stick,#touch button{touch-action:none}
@@ -74,6 +75,18 @@ dialog p{font-size:19px;line-height:1.28;margin:18px auto;color:#ded2bc}
 .gifts button{justify-content:flex-start;padding:14px 16px;gap:18px;text-align:left;border:1px solid #b4965b99;background:linear-gradient(110deg,#74562b30,transparent);color:#f0cf90;font-size:17px;letter-spacing:.025em}
 .gifts svg{width:30px;height:30px;flex:none}
 .gifts small{display:block;margin-top:4px;color:var(--ivory);font:18px/1.15 Garamond,serif;letter-spacing:0}
+#heirlooms{color:var(--gold);font-size:15px;letter-spacing:.04em}
+#heirlooms+.text{margin-top:0}
+.vault .gifts button[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(110deg,#54391e,#30261c)}
+.vault button:disabled{cursor:default;color:#c7baa5;border-color:#766c5c;background:none}
+.vault .gifts em{font:16px Garamond,serif;margin-left:auto;text-align:right;flex:none}
+.unlock{color:var(--gold);margin:10px 0 0;font-size:17px}
+@media(max-width:520px){
+  #heirlooms{font-size:13px}
+  .vault .gifts button{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+  .vault .gifts svg{grid-row:span 2}
+  .vault .gifts em{margin:0;text-align:left;font-size:15px}
+}
 @media(hover:hover) and (pointer:fine){.gifts button:hover{border-color:var(--gold);background-color:#42301c}}
 @media(max-width:520px),(max-height:650px){
   .shrine{padding:20px 16px;max-height:95dvh}.shrine img{display:none}
@@ -114,5 +127,12 @@ dialog p{font-size:19px;line-height:1.28;margin:18px auto;color:#ded2bc}
   main p{margin:12px 0;font-size:16px}.primary{min-height:45px;font-size:15px}.text{margin:0 auto;font-size:14px}
   #boss{top:auto;bottom:7%;width:44%;font-size:15px}#boss .track{height:8px}
   #touch{--pad:47px}.meters{width:28vw}
+}
+@media(orientation:landscape) and (max-height:390px){
+  main{width:52vw;left:1%;transform:translateY(-50%)}
+  main p{margin:5px 0;font-size:15px}
+  h1{font-size:min(8vw,12svh)}
+  .royal img{width:26px}
+  #heirlooms,#heirlooms+.text{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

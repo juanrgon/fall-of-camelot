@@ -1,21 +1,23 @@
 import {Duel} from './combat.js'
-import {newRun,restore,stats,victory,claim,gifts} from './run.js'
+import {newRun,restore,stats,victory,claim,gifts,heirlooms} from './run.js'
 import {createWorld} from './world.js'
 import {loadAssets} from './assets.js'
 import {awaken,fx,mute,sleepAudio} from './audio.js'
 
 const $=s=>document.querySelector(s)
 const canvas=$('#world'), dialog=$('dialog'), title=$('#title'), stick=$('#stick')
-let run=newRun(),best=0,quiet=false
+let run=newRun(),best=0,kills=0,equipped=null,quiet=false
 try{
   const saved=restore(localStorage.getItem('camelot-run'),Number(localStorage.getItem('camelot-stage')))
   run=saved.run
   best=saved.best
+  kills=saved.kills
+  equipped=saved.equipped
   quiet=localStorage.getItem('camelot-mute')==='1'
 }catch{}
 function save(){
   try{
-    localStorage.setItem('camelot-run',JSON.stringify({run,best}))
+    localStorage.setItem('camelot-run',JSON.stringify({run,best,kills,equipped}))
     localStorage.setItem('camelot-mute',quiet?'1':'0')
   }catch{}
 }
@@ -41,6 +43,8 @@ function menu(){
   title.hidden=false
   $('#begin').textContent=run.defeated?'Continue run':'Begin run'
   $('#record').textContent=best?`Best: ${tally(best)}`:'How long can you stand?'
+  $('#heirlooms').disabled=false
+  $('#heirlooms').textContent=equipped?`Heirlooms · ${heirlooms[equipped].name}`:'Heirlooms'
   $('#begin').disabled=false
   duel=new Duel()
 }
@@ -67,9 +71,11 @@ function onEvent(name){
     clearInput()
     if(name==='victory'){
       run=victory(run,duel)
+      kills++
+      equipped??='pendant'
       best=Math.max(best,run.defeated)
       $('#defeated').textContent=tally()
-    }else run=newRun()
+    }else run=newRun(0,equipped)
     save()
   }
 }
@@ -96,7 +102,7 @@ function modal(heading,content,choices){
   $('#heading').textContent=heading
   $('#detail').innerHTML=content
   $('#options').replaceChildren()
-  dialog.classList.remove('shrine')
+  dialog.classList.remove('shrine','vault')
   for(const [label,fn] of choices){
     const button=document.createElement('button')
     button.textContent=label
@@ -109,16 +115,52 @@ function modal(heading,content,choices){
 function guide(){
   modal('How to play',$('#instructions').innerHTML,[['Return',()=>{if(mode==='fight') pause()}]])
 }
+function collection(returnTo){
+  const active=run.defeated>0
+  const details=`<p class="tally">${tally(kills)} in total</p>
+    <p class="supplies">${active?'Your current run keeps its gear. ':''}Choose one heirloom for your next run. It stays yours after death.</p>`
+  modal('Heirlooms',details,[['Return',returnTo]])
+  dialog.classList.add('shrine','vault')
+  const back=$('#options button')
+  back.className='text'
+  const list=document.createElement('div')
+  list.className='gifts'
+  for(const [key,item] of Object.entries(heirlooms)){
+    const button=document.createElement('button')
+    button.disabled=kills<item.kills
+    button.innerHTML=`<svg aria-hidden="true"><use href="#${item.icon}"/></svg><span>${item.name}<small>${item.text}</small></span><em></em>`
+    button.dataset.key=key
+    button.onclick=()=>{
+      equipped=key
+      if(!active) run=newRun(0,key)
+      save();update();button.focus({preventScroll:true});awaken();fx('equip')
+    }
+    list.append(button)
+  }
+  function update(){
+    for(const button of list.children){
+      const key=button.dataset.key,chosen=equipped===key
+      const needed=heirlooms[key].kills-kills
+      button.setAttribute('aria-pressed',chosen)
+      button.querySelector('em').textContent=chosen?'Equipped':needed>0?`${needed} more ${needed===1?'kill':'kills'}`:'Equip'
+    }
+  }
+  update()
+  $('#options').prepend(list)
+  list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+}
 function pause(){
   if(mode!=='fight'||dialog.open||duel.result) return
-  const relics=Object.entries(run.levels).map(([key,n])=>`${gifts[key].name} × ${n}`).join(' · ')
+  const relics=[heirlooms[run.heirloom]?.name,...Object.entries(run.levels).map(([key,n])=>`${gifts[key].name} × ${n}`)].filter(Boolean).join(' · ')
   modal('Paused',`<p>${duel.boss.place} · Duel ${duel.wave}</p><p>${tally()} · Best: ${best}</p>${relics?`<p>${relics}</p>`:''}`,[
     ['Resume',()=>{document.activeElement?.blur();awaken()}],['How to play',guide],['Title screen',menu],
   ])
 }
 function shrine(){
+  const unlocked=Object.values(heirlooms).find(item=>item.kills===kills)
   const details=`<p class="tally">${tally()}</p>
-    <p class="supplies">${run.hp} / ${stats(run).hp} HP &nbsp; · &nbsp; ${run.flasks} ${run.flasks===1?'flask':'flasks'}</p>`
+    <p class="supplies">${run.hp} / ${stats(run).hp} HP &nbsp; · &nbsp; ${run.flasks} ${run.flasks===1?'flask':'flasks'}</p>
+    ${unlocked?`<p class="unlock">Unlocked for future runs: ${unlocked.name}</p>`:''}`
   modal('Choose a blessing',details,[['Save & return',menu]])
   dialog.classList.add('shrine')
   $('#options button').className='text'
@@ -140,7 +182,10 @@ function shrine(){
 function end(){
   finish=0
   if(duel.result==='victory') return shrine()
-  modal('The king falls',`<p class="tally">${tally(duel.wave-1)}</p><p>Best: ${best}</p><p>Slain by ${duel.boss.name}.</p>`,[['New run',start],['Title screen',menu]])
+  const next=Object.values(heirlooms).find(item=>item.kills>kills)
+  const progress=next?`<p>${kills} / ${next.kills} lifetime kills to unlock ${next.name}</p>`:''
+  const gear=equipped?`<p class="unlock">Equipped: ${heirlooms[equipped].name}</p>`:''
+  modal('The king falls',`<p class="tally">${tally(duel.wave-1)}</p><p>Best: ${best}</p><p>Slain by ${duel.boss.name}.</p>${progress}${gear}`,[['New run',start],['Heirlooms',()=>collection(end)],['Title screen',menu]])
 }
 dialog.addEventListener('cancel',event=>{
   event.preventDefault()
@@ -148,6 +193,7 @@ dialog.addEventListener('cancel',event=>{
   else if(!duel.result) $('#options button').click()
 })
 $('#begin').onclick=start
+$('#heirlooms').onclick=()=>collection(menu)
 $('#guide').onclick=guide
 $('#pause').onclick=pause
 function soundIcon(){
@@ -185,6 +231,14 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){pause();sleepAudio()}
   else previous=performance.now()
 })
+// Safari can ignore the viewport scale limits. Cancel browser gestures without
+// swallowing the individual pointer events used by the stick and attacks.
+for(const type of ['gesturestart','gesturechange']){
+  document.addEventListener(type,e=>e.preventDefault(),{passive:false})
+}
+document.addEventListener('touchmove',e=>{
+  if(e.touches.length>1 && e.cancelable) e.preventDefault()
+},{passive:false})
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
 canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse') act(e.button===2?'heavy':'slash')
