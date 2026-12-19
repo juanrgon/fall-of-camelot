@@ -104,7 +104,7 @@ function strafe(p,enemy,input,dt){
   p.vx=(p.x-x)/dt;p.vz=(p.z-z)/dt
   p.pace=Math.hypot(p.vx,p.vz)
   p.walk+=dt*p.pace*2.7
-  p.yaw=direction(p,enemy)
+  if(!p.committed) p.yaw=direction(p,enemy)
 }
 
 function impulse(f,angle,distance){
@@ -182,25 +182,8 @@ export class Duel {
     }
   }
 
-  update(dt) {
-    const p=this.player, e=this.enemy, boss=this.boss
-    const playerTime=p.time,enemyTime=e.time
-    for (const f of [p,e]) {
-      f.flash=Math.max(0,f.flash-dt)
-      f.time+=dt
-      if(f.recoil>.0001){
-        const step=f.recoil*(1-Math.exp(-dt*14))
-        advance(f,f.recoilAngle,step)
-        f.recoil-=step
-      }
-    }
-    if (this.result){
-      const survivor=this.result==='victory'?p:e
-      survivor.pace*=Math.exp(-dt*14)
-      const duration=survivor===e?.32:survivor.action==='heavy'?1.04:.54
-      if(survivor.action!=='idle' && survivor.time>duration) set(survivor,'idle')
-      return
-    }
+  updatePlayer(dt,playerTime){
+    const p=this.player,e=this.enemy
     if(this.buffer){
       this.buffer.remaining-=dt
       if(this.buffer.remaining<=0) this.buffer=null
@@ -230,15 +213,33 @@ export class Duel {
       const impact=heavy?.57:.235
       if (p.time<impact && this.gap>1.32) advance(p,p.yaw,dt*2.67*Math.sin(Math.PI*p.time/impact))
       if (p.time>=impact && playerTime<impact && this.gap<(heavy?2.96:2.54)) {
-        const behind=Math.cos(e.yaw-direction(e,p))<-.34
-        p.hp=clamp(p.hp+this.stats.leech,p.max)
-        impulse(e,p.yaw,heavy?.27:.14)
-        this.damage(e,this.stats[p.action]+(behind?this.stats.backstab:0))
-        if (this.result) return
+        this.strike(heavy)
       }
       if (p.time>(heavy?1.04:.54)) set(p,'idle')
     }
+  }
 
+  strike(heavy){
+    const p=this.player,e=this.enemy
+    const behind=Math.cos(e.yaw-direction(e,p))<-.34
+    p.hp=clamp(p.hp+this.stats.leech,p.max)
+    impulse(e,p.yaw,heavy?.27:.14)
+    this.damage(e,this.stats[p.action]+(behind?this.stats.backstab:0))
+  }
+
+  update(dt) {
+    const p=this.player, e=this.enemy, boss=this.boss
+    const playerTime=p.time,enemyTime=e.time
+    tickFighter(p,dt);tickFighter(e,dt)
+    if (this.result){
+      const survivor=this.result==='victory'?p:e
+      survivor.pace*=Math.exp(-dt*14)
+      const duration=survivor===e?.32:survivor.action==='heavy'?1.04:.54
+      if(survivor.action!=='idle' && survivor.time>duration) set(survivor,'idle')
+      return
+    }
+    this.updatePlayer(dt,playerTime)
+    if(this.result) return
     if(e.action!=='idle') travel(e,e.yaw,0,dt,17)
     if (e.action==='idle') {
       const angle=turnToward(e,p,boss.turn,dt)
@@ -278,11 +279,25 @@ export class Duel {
       }
       if (e.time>.32) set(e,'recover')
     } else if (e.action==='recover' && e.time>this.attack.recovery) set(e,'idle')
-    if (p.action==='stagger' && p.time>.36) set(p,'idle')
-    if (this.gap<1.15) {
-      const angle=direction(p,e), correction=(1.15-this.gap)/2
-      advance(p,angle,-correction)
-      advance(e,angle,correction)
-    }
+    separate(p,e)
   }
+}
+
+export function tickFighter(f,dt){
+  f.flash=Math.max(0,f.flash-dt)
+  f.time+=dt
+  if(f.recoil>.0001){
+    const step=f.recoil*(1-Math.exp(-dt*14))
+    advance(f,f.recoilAngle,step)
+    f.recoil-=step
+  }
+  if(f.action==='stagger' && f.time>.36) set(f,'idle')
+}
+
+export function separate(p,e){
+  const gap=distance(p,e)
+  if(gap>=1.15) return
+  const angle=direction(p,e), correction=(1.15-gap)/2
+  advance(p,angle,-correction)
+  advance(e,angle,correction)
 }

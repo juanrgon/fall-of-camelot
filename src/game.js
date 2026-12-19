@@ -3,6 +3,7 @@ import {newRun,restore,stats,victory,claim,gifts,heirlooms} from './run.js'
 import {createWorld} from './world.js'
 import {loadAssets} from './assets.js'
 import {awaken,fx,mute,sleepAudio} from './audio.js'
+import {friendDuels} from './friends.js'
 
 const $=s=>document.querySelector(s)
 const canvas=$('#world'), dialog=$('dialog'), title=$('#title'), stick=$('#stick')
@@ -26,6 +27,7 @@ let mode='menu',duel=new Duel(),world,elapsed=0,previous=0,started=0,notice=0,fi
 const held=new Set()
 const touch={x:0,y:0,id:null}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const friends=friendDuels({modal,menu,enter,clearInput,onEvent})
 
 function clearInput(){
   held.clear()
@@ -38,6 +40,7 @@ function clearInput(){
 function menu(){
   clearInput()
   mode='menu'
+  document.body.classList.remove('online')
   document.body.classList.add('menu')
   $('#hud').hidden=$('#pause').hidden=true
   title.hidden=false
@@ -82,22 +85,30 @@ function onEvent(name){
 
 function start(){
   if(run.offers.length) return shrine()
-  awaken();fx('start');clearInput()
+  awaken();fx('start')
+  enter(new Duel(run,onEvent),tally())
+}
+
+function enter(next,label){
+  clearInput()
   document.activeElement?.blur()
   mode='fight'
   document.body.classList.remove('menu')
+  document.body.classList.toggle('online',Boolean(next.online))
   title.hidden=true
   $('#hud').hidden=$('#pause').hidden=false
-  duel=new Duel(run,onEvent)
-  $('#location').textContent=duel.boss.place
-  $('#name').textContent=duel.boss.name
-  $('#defeated').textContent=tally()
+  duel=next
+  $('#pause').setAttribute('aria-label',duel.online?'Leave duel':'Pause')
+  $('#pause use').setAttribute('href',duel.online?'#close':'#bars')
+  $('#location').textContent=duel.online?'3':duel.boss.place
+  $('#name').textContent=duel.online?'Your friend':duel.boss.name
+  $('#defeated').textContent=label
   notice=0;started=elapsed;finish=0
   $('#tip').textContent=''
   hud()
 }
 
-function modal(heading,content,choices){
+function modal(heading,content,choices,keepOpen=false){
   clearInput()
   $('#heading').textContent=heading
   $('#detail').innerHTML=content
@@ -107,7 +118,7 @@ function modal(heading,content,choices){
     const button=document.createElement('button')
     button.textContent=label
     button.className=$('#options').childElementCount?'text':'primary'
-    button.onclick=()=>{dialog.close();fn()}
+    button.onclick=()=>{if(!keepOpen) dialog.close();fn()}
     $('#options').append(button)
   }
   dialog.showModal();dialog.scrollTop=0
@@ -151,6 +162,7 @@ function collection(returnTo){
 }
 function pause(){
   if(mode!=='fight'||dialog.open||duel.result) return
+  if(duel.online) return friends.leave()
   const relics=[heirlooms[run.heirloom]?.name,...Object.entries(run.levels).map(([key,n])=>`${gifts[key].name} × ${n}`)].filter(Boolean).join(' · ')
   modal('Paused',`<p>${duel.boss.place} · Duel ${duel.wave}</p><p>${tally()} · Best: ${best}</p>${relics?`<p>${relics}</p>`:''}`,[
     ['Resume',()=>{document.activeElement?.blur();awaken()}],['How to play',guide],['Title screen',menu],
@@ -189,7 +201,10 @@ function end(){
 }
 dialog.addEventListener('cancel',event=>{
   event.preventDefault()
-  if(dialog.classList.contains('shrine')) $('#options .text').click()
+  if(friends.active){
+    if(duel.online&&['fight','countdown'].includes(friends.phase)) dialog.close()
+    else friends.leave()
+  }else if(dialog.classList.contains('shrine')) $('#options .text').click()
   else if(!duel.result) $('#options button').click()
 })
 $('#begin').onclick=start
@@ -214,6 +229,7 @@ function act(action){
   move()
   if(action==='heal' && !duel.flasks) flash('No draughts left')
   else if(action==='heal' && duel.player.hp===duel.player.max) flash('Health is full')
+  else if(duel.online) friends.input(action)
   else duel.act(action)
 }
 const actions={KeyJ:'slash',KeyK:'heavy',KeyF:'heal',Space:'roll'}
@@ -226,10 +242,15 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat&&actions[e.code]) act(actions[e.code])
 })
 window.addEventListener('keyup',e=>held.delete(e.code))
-window.addEventListener('blur',()=>{clearInput();pause()})
+function unfocus(){
+  clearInput()
+  if(duel.online) friends.input()
+  else pause()
+}
+window.addEventListener('blur',unfocus)
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){pause();sleepAudio()}
-  else previous=performance.now()
+  if(document.hidden){unfocus();sleepAudio()}
+  else if(duel.online) awaken()
 })
 // Safari can ignore the viewport scale limits. Cancel browser gestures without
 // swallowing the individual pointer events used by the stick and attacks.
@@ -280,7 +301,11 @@ function hud(){
     shown.enemy=enemy
     blood.style.transform=`scaleX(${enemy})`
   }
-  const intro=elapsed-started<=2.1
+  const intro=duel.online?friends.phase==='countdown':elapsed-started<=2.1
+  if(intro&&duel.online){
+    const number=String(Math.max(1,Math.ceil(3-(elapsed-started))))
+    if(locationName.textContent!==number) locationName.textContent=number
+  }
   if(shown.intro!==intro){
     shown.intro=intro
     locationName.style.opacity=intro?'1':'0'
@@ -308,8 +333,13 @@ function frame(now){
     elapsed+=dt
     if(mode==='fight'){
       move()
-      const steps=Math.ceil(dt*90)
-      for(let i=0;i<steps;i++) duel.update(dt/steps)
+      if(duel.online){
+        friends.input()
+        duel.animate(dt)
+      }else{
+        const steps=Math.ceil(dt*90)
+        for(let i=0;i<steps;i++) duel.update(dt/steps)
+      }
       hud()
       if(finish && elapsed>=finish) end()
     }
@@ -323,6 +353,7 @@ async function boot(){
   world=createWorld(canvas,assets)
   menu()
   frame(performance.now())
+  friends.init()
   await world.prepareCombat()
 }
 boot().catch(error=>{

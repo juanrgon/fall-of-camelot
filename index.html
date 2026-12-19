@@ -5,7 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#131313">
   <title>Fall of Camelot</title>
-  <meta name="description" content="Take up Excalibur in an endless run through Camelot. Defeat knights, earn blessings and survive as long as you can.">
+  <meta name="description" content="Take up Excalibur as King Arthur. Survive endless duels or challenge a friend to a private 1v1 in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://fall-of-camelot.vercel.app/">
+  <meta property="og:title" content="Fall of Camelot">
+  <meta property="og:description" content="Take up Excalibur as King Arthur. Survive endless duels or challenge a friend to a private 1v1 in your browser.">
+  <meta property="og:image" content="https://fall-of-camelot.vercel.app/fall-of-camelot.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="King Arthur holds Excalibur in a torchlit courtyard beside the Fall of Camelot title.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fall of Camelot">
+  <meta name="twitter:description" content="Take up Excalibur as King Arthur. Survive endless duels or challenge a friend to a private 1v1 in your browser.">
+  <meta name="twitter:image" content="https://fall-of-camelot.vercel.app/fall-of-camelot.jpg">
+  <meta name="twitter:image:alt" content="King Arthur holds Excalibur in a torchlit courtyard beside the Fall of Camelot title.">
   <link rel="icon" href="/crown.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/src/game.js"></script>
@@ -58,8 +72,11 @@
     <div class="rule"><i></i></div>
     <p>The Round Table lies broken.<br><span id="record">How long can you stand?</span></p>
     <button id="begin" class="primary" disabled>Loading</button>
-    <button id="heirlooms" class="text" disabled>Heirlooms</button>
-    <button id="guide" class="text">How to play</button>
+    <button id="friends" class="primary" disabled>Duel a friend</button>
+    <div class="secondary">
+      <button id="heirlooms" class="text" disabled>Heirlooms</button>
+      <button id="guide" class="text">How to play</button>
+    </div>
     <p id="failure" hidden></p>
   </main>
   <dialog aria-labelledby="heading">
@@ -79,7 +96,8 @@
       <div><svg><use href="#flask"/></svg><strong>Heal</strong><span class="touch-guide">Use a flask</span><span class="key-guide">F</span></div>
     </div>
     <p>Arthur always faces his foe. Dodge as the weapon comes down, then strike before the knight turns. Rest between swings to refill the green stamina bar.</p>
-    <p>Choose a blessing after each win. Mordred returns every fourth duel. Death ends your run, but unlocked heirlooms are yours to keep.</p>
+    <p><strong>Solo:</strong> Pick a blessing after each win. Mordred returns every fourth duel. Death ends the run, but you keep your heirlooms.</p>
+    <p><strong>Duel a friend:</strong> Send the link and both tap Ready. Each fighter gets one flask and no upgrades. The fight stays live until someone wins or leaves.</p>
   </template>
 </body>
 </html>
