@@ -194,6 +194,6 @@ export function movement(data,body,bones,enemy){
     }
     headRotation.copy(last[5]).multiply(inverseRest[5])
     plant(f,dt,travel,speed)
-    grip(reach,contact)
+    if(!enemy||duel.stage!==2) grip(reach,contact)
   }
 }

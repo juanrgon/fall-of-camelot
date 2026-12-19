@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {movement} from './motion.js'
+import {polearmGrip} from './kinematics.js'
 import {mantle} from './mantle.js'
 
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -198,6 +199,7 @@ export function knight(parent,assets,glow,enemy=false){
   })
   const bind=Object.values(bones).filter(bone=>!bone.node.name.startsWith('Hem_'))
   const motion=movement(assets.motion,body,bones,enemy)
+  const polearm=enemy?polearmGrip(bones,body):null
   const headRotation=new T.Quaternion(),smoothAim=v()
   let actor,orientation=0,weight=0
   const skin=model.getObjectByName('char1')
@@ -309,8 +311,12 @@ export function knight(parent,assets,glow,enemy=false){
     if(enemy){
       dress(helm,stage,duel.enraged,t,position('neck',shoulder),twist,f.pace,dt)
     }
-    position('RightHand',hand);position('RightForeArm',elbow)
-    hand.addScaledVector(aim.subVectors(hand,elbow).normalize(),.09)
+    if(enemy && stage===2 && a!=='dead'){
+      polearm(hand,smoothAim,raised,down,attack?.kind,walk)
+    }else{
+      position('RightHand',hand);position('RightForeArm',elbow)
+      hand.addScaledVector(aim.subVectors(hand,elbow).normalize(),.09)
+    }
     const weapon=weapons[enemy?stage:0]
     for(const w of weapons) w.visible=w===weapon
     weapon.position.copy(hand)

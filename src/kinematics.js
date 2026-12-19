@@ -1,4 +1,4 @@
-import {MathUtils,Quaternion,Vector3} from 'three'
+import {MathUtils,Matrix4,Quaternion,Vector3} from 'three'
 
 const point=()=>new Vector3()
 const axis=point(),pole=point(),joint=point(),delta=point()
@@ -87,5 +87,61 @@ export function weaponArm(bones,body){
     body.matrixWorld.decompose(translation,world,size)
     bend.set(-1,-.71,-.35).applyQuaternion(world)
     solve(arm,elbow,wrist,target,bend)
+  }
+}
+
+// The polearm is gripped across the body. Solve for both wrists, then use
+// the actual palm positions to keep the shaft seated even at full extension.
+export function polearmGrip(bones,body){
+  const arms=['Right','Left'].map((side,i)=>({
+    upper:bones[side+'Arm'].node,lower:bones[side+'ForeArm'].node,
+    hand:bones[side+'Hand'].node,rest:bones[side+'Hand'].rest,
+    palm:point(),side:i?1:-1,
+  }))
+  const center=point(),target=point(),bend=point(),wrist=point(),direction=point()
+  const world=new Quaternion(),rotation=new Quaternion(),inverse=new Matrix4(),bodyScale=point()
+  return (position,aim,raised,down,kind,walk)=>{
+    const thrust=kind==='thrust',cleave=kind==='cleave'
+    const follow=raised+down
+    const contact=4*raised*down
+    // During the sweep the blade travels from the weapon side across the chest.
+    const swing=down-raised
+    center.set(-.04+.11*swing,1.22+.025*walk,.34)
+    if(thrust){
+      center.x-=.11*follow
+      center.z+=.14*contact-.09*raised
+      aim.set(.77-.62*follow,.49-.43*follow,.48+.52*follow)
+    }else if(cleave){
+      center.y+=.54*raised-.27*down-.08*contact
+      center.z+=.13*contact
+      aim.set(.77-.62*follow,.49+.47*raised-1.08*down-.15*contact,.48-.72*raised+.43*down+.55*contact)
+    }else{
+      // Start on the lead-hand side, sweep across the target and finish low.
+      center.x-=.42*swing
+      center.z+=.108*contact
+      const arc=1.013+.37*raised-1.89*down-.24*contact
+      aim.set(Math.sin(arc),.54-.36*raised-.74*down,Math.cos(arc))
+    }
+    aim.normalize()
+    body.matrixWorld.decompose(translation,world,bodyScale)
+    inverse.copy(body.matrixWorld).invert()
+    for(const arm of arms){
+      const {upper,lower,hand,side,palm}=arm
+      target.copy(center).addScaledVector(aim,side*(.265-.06*follow)).applyMatrix4(body.matrixWorld)
+      // Offset the wrist from the shaft by the depth of the gauntlet.
+      direction.copy(target).sub(start.setFromMatrixPosition(upper.matrixWorld)).normalize()
+      target.addScaledVector(direction,-.105*bodyScale.y)
+      bend.set(side,-.92,-.24).applyQuaternion(world)
+      solve(upper,lower,hand,target,bend)
+      wrist.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(inverse)
+      direction.subVectors(wrist,mid.setFromMatrixPosition(lower.matrixWorld).applyMatrix4(inverse)).normalize()
+      palm.copy(wrist).addScaledVector(direction,.106)
+      rotation.setFromUnitVectors(delta.set(side*.17,-.89,.42).normalize(),direction)
+      lower.matrixWorld.decompose(translation,parent,size)
+      hand.quaternion.copy(parent.invert()).multiply(world).multiply(rotation).multiply(arm.rest)
+      hand.updateWorldMatrix(false,false)
+    }
+    position.copy(arms[0].palm)
+    aim.subVectors(arms[1].palm,position).normalize()
   }
 }
