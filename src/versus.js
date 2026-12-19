@@ -42,6 +42,25 @@ export class Match {
     this.ticks=0
   }
 
+  // Keep simulation state across a suspended room, but never replay held
+  // controls, queued actions or sound events after a player comes back.
+  checkpoint(){
+    return {ticks:this.ticks,winner:this.winner,sides:this.sides.map(side=>({
+      player:{...side.player},stamina:side.stamina,regen:side.regen,flasks:side.flasks,
+      rollAngle:side.rollAngle,dodgeSide:side.dodgeSide,tumble:side.tumble,
+    }))}
+  }
+
+  static restore(saved){
+    const match=new Match()
+    match.ticks=saved.ticks;match.winner=saved.winner
+    saved.sides.forEach(({player,...state},i)=>{
+      Object.assign(match.sides[i].player,player)
+      Object.assign(match.sides[i],state)
+    })
+    return match
+  }
+
   input(seat,x,y,action){
     const side=this.sides[seat]
     if(this.winner!==null||!side||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1||Math.abs(y)>1) return

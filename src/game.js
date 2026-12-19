@@ -202,7 +202,7 @@ function end(){
 dialog.addEventListener('cancel',event=>{
   event.preventDefault()
   if(friends.active){
-    if(duel.online&&!duel.result) dialog.close()
+    if(duel.online&&['fight','countdown'].includes(friends.phase)) dialog.close()
     else friends.leave()
   }else if(dialog.classList.contains('shrine')) $('#options .text').click()
   else if(!duel.result) $('#options button').click()
@@ -248,7 +248,6 @@ function unfocus(){
   else pause()
 }
 window.addEventListener('blur',unfocus)
-window.addEventListener('pagehide',friends.disconnect)
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){unfocus();sleepAudio()}
   else if(duel.online) awaken()
