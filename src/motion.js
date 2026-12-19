@@ -20,6 +20,9 @@ const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
 export function movement(data,body,bones,enemy){
   const pose=names.map(()=>new Quaternion())
+  const rig=names.map(name=>bones[name])
+  const scale=new Vector3(),translation=new Vector3(),euler=new Euler()
+  const inverseRest=rig.map(bone=>bone.rest.clone().invert())
   const corrections=names.map(name=>{
     // The Gothic rig starts with lowered arms instead of the captain's T-pose.
     if(!enemy||!/(Arm|Hand)$/.test(name)) return new Quaternion()
@@ -80,13 +83,18 @@ export function movement(data,body,bones,enemy){
     sample('jog',(travel+.05)%1,weight*jogging*.83,weight*jogging*.27)
     // Keep the procedural guard and the independent thrust/sweep telegraphs.
     // Locomotion drives the legs while the right arm retains the weapon pose.
-    body.getWorldQuaternion(base)
+    // Refresh the two arm branches and head once. Reading each world quaternion
+    // separately would recompose the entire spine for every shoulder and wrist.
+    bones.LeftHand.node.updateWorldMatrix(true,false)
+    bones.RightHand.node.updateWorldMatrix(true,false)
+    bones.Head.node.updateWorldMatrix(true,false)
+    body.matrixWorld.decompose(translation,base,scale)
+    parent.copy(base).invert()
     for(let i=0;i<names.length;i++){
       const name=names[i]
-      const bone=bones[name]
       if(leg[i]||name==='Hips') continue
-      const procedural=bone.node.getWorldQuaternion(qa).premultiply(qb.copy(base).invert())
-      procedural.multiply(qb.copy(bone.rest).invert()).multiply(qb.copy(corrections[i]).invert())
+      rig[i].node.matrixWorld.decompose(translation,qa,scale)
+      const procedural=qa.premultiply(parent).multiply(inverseRest[i]).multiply(qb.copy(corrections[i]).invert())
       const mix=upper[i]?(name.startsWith('Right')?.94:.76):.64
       pose[i].slerp(procedural,mix)
     }
@@ -151,14 +159,15 @@ export function movement(data,body,bones,enemy){
       const push=Math.sin(phase*Math.PI*2)
       origin.y+=air*.17-push*push*.073
       origin.x+=side*air*.084
-      pose[1].premultiply(qa.setFromEuler(new Euler(.24*air,0,-side*push*.2)))
-      for(const [index,foot] of [[10,1],[18,-1]]){
+      pose[1].premultiply(qa.setFromEuler(euler.set(.24*air,0,-side*push*.2)))
+      for(let index=10;index<=18;index+=8){
+        const foot=index===10?1:-1
         const lead=foot*(side<-.15?-1:1)
         const stretch=air*(.43+.46*push*lead)
         const bend=air*(.53-.31*lead*push)
-        pose[index].premultiply(qa.setFromEuler(new Euler(-forward*stretch*lead-bend,0,side*stretch*lead)))
-        pose[index+1].premultiply(qa.setFromEuler(new Euler(bend*.82,0,side*air*.12)))
-        pose[index+2].premultiply(qa.setFromEuler(new Euler(air*.38,0,-side*air*.14)))
+        pose[index].premultiply(qa.setFromEuler(euler.set(-forward*stretch*lead-bend,0,side*stretch*lead)))
+        pose[index+1].premultiply(qa.setFromEuler(euler.set(bend*.82,0,side*air*.12)))
+        pose[index+2].premultiply(qa.setFromEuler(euler.set(air*.38,0,-side*air*.14)))
       }
       aim.y+=air*.36;aim.normalize()
     }
@@ -172,15 +181,18 @@ export function movement(data,body,bones,enemy){
     const hips=bones.Hips.node
     hipsOffset.lerp(origin,response)
     hips.position.copy(idle).addScaledVector(hipsOffset,100)
-    for(let i=0;i<names.length;i++){
-      const bone=bones[names[i]]
+    // The rig is ordered parent first. A single forward pass keeps each parent
+    // current, including the non-uniform scale on later knights.
+    for(let i=0;i<rig.length;i++){
+      const bone=rig[i]
       const q=pose[i].multiply(corrections[i]).multiply(bone.rest)
       if(leg[i]) q.premultiply(qa.setFromAxisAngle(yAxis,-turn))
       last[i].slerp(q,response)
-      bone.node.parent.getWorldQuaternion(parent).invert()
-      bone.node.quaternion.copy(parent).multiply(base).multiply(last[i])
+      bone.node.parent.matrixWorld.decompose(translation,parent,scale)
+      bone.node.quaternion.copy(parent.invert()).multiply(base).multiply(last[i])
+      bone.node.updateWorldMatrix(false,false)
     }
-    headRotation.copy(last[5]).multiply(qa.copy(bones.Head.rest).invert())
+    headRotation.copy(last[5]).multiply(inverseRest[5])
     plant(f,dt,travel,speed)
     grip(reach,contact)
   }

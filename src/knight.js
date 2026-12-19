@@ -196,13 +196,13 @@ export function knight(parent,assets,glow,enemy=false){
     }
     if(o.isBone) bones[o.name]={node:o,rest:o.getWorldQuaternion(new T.Quaternion()),local:o.quaternion.clone()}
   })
-  const bind=Object.values(bones)
+  const bind=Object.values(bones).filter(bone=>!bone.node.name.startsWith('Hem_'))
   const motion=movement(assets.motion,body,bones,enemy)
   const headRotation=new T.Quaternion(),smoothAim=v()
   let actor,orientation=0,weight=0
   const skin=model.getObjectByName('char1')
   const material=skin.material
-  const flow=enemy?null:mantle(skin,bones)
+  const flow=enemy?null:mantle(bones)
   const helm=circlet(enemy)
   const dress=enemy?regalia(body,glow):null
   body.add(helm)
@@ -213,13 +213,15 @@ export function knight(parent,assets,glow,enemy=false){
   const trail=makeTrail(body,enemy)
   const tip=v()
   const halo=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff6c24,blending:T.AdditiveBlending,depthWrite:false}))
-  const heat=new T.PointLight(0xff6529,0,2.7)
-  const healing=new T.PointLight(0xffb948,0,2.4)
-  body.add(halo,heat,healing)
+  const healing=enemy?null:new T.PointLight(0xffb948,0,2.4)
+  if(healing) body.add(healing)
+  if(enemy) body.add(halo)
+  let heat=0
   const shade=new T.Mesh(new T.PlaneGeometry(1.8,1.34),new T.MeshBasicMaterial({map:glow,color:0x000000,transparent:true,depthWrite:false,opacity:.85}))
   shade.rotation.x=-Math.PI/2;shade.position.y=.028;root.add(shade)
 
   const worldQ=new T.Quaternion(),temp=new T.Quaternion(),delta=new T.Quaternion()
+  const inverse=new T.Matrix4()
   const euler=new T.Euler(),aim=v(),hand=v(),elbow=v(),head=v(),shoulder=v()
   function pose(name,x,y,z){
     const bone=bones[name]
@@ -228,7 +230,7 @@ export function knight(parent,assets,glow,enemy=false){
     bone.node.quaternion.copy(temp).multiply(worldQ).multiply(delta).multiply(bone.rest)
   }
   function position(name,out){
-    return body.worldToLocal(bones[name].node.getWorldPosition(out))
+    return out.setFromMatrixPosition(bones[name].node.matrixWorld).applyMatrix4(inverse)
   }
   const palette=[0xd8d4ce,0x99b5ca,0xd6b789,0xab8f85]
   function animate(f,duel,t,title,dt){
@@ -260,7 +262,6 @@ export function knight(parent,assets,glow,enemy=false){
     actor=f
     const deltaYaw=Math.atan2(Math.sin(yaw-orientation),Math.cos(yaw-orientation))
     orientation=reset||enemy?yaw:orientation+deltaYaw*(1-Math.exp(-dt*(a==='roll'?26:16)))
-    if(flow) flow(f,t,dt,reset?0:Math.sin(deltaYaw))
     root.rotation.y=orientation
     root.scale.setScalar(enemy?1.11+stage*.09:1.055)
     if(enemy) root.scale.x*=1+stage*.046
@@ -294,6 +295,12 @@ export function knight(parent,assets,glow,enemy=false){
       aim.set(-.39,1,-.07).normalize()
       headRotation.setFromEuler(euler.set(nod,glance,0))
     }else motion(f,duel,t,dt,aim,headRotation)
+    if(flow) flow(f,t,dt,orientation,twist)
+    if(title){
+      bones.Head.node.updateWorldMatrix(true,false)
+      bones.RightHand.node.updateWorldMatrix(true,false)
+    }
+    inverse.copy(body.matrixWorld).invert()
     smoothAim.lerp(aim,reset?1:1-Math.exp(-dt*(striking||a==='strike'?78:31))).normalize()
     position('Head',head)
     helm.visible=!enemy||stage===3
@@ -311,16 +318,17 @@ export function knight(parent,assets,glow,enemy=false){
     if(title) weapon.rotateY(-.32)
     tip.copy(hand).addScaledVector(smoothAim,enemy?[1.37,1.23,1.65,1.65][stage]:1.37)
     trail(hand,tip,a==='strike'||(striking&&blow>.26&&blow<.71))
-    heat.position.copy(hand).addScaledVector(smoothAim,1.09)
-    halo.position.copy(heat.position)
+    halo.position.copy(hand).addScaledVector(smoothAim,1.09)
     const warning=a==='wind'||a==='strike'
     halo.visible=warning;halo.scale.setScalar(.68+wind*1.37)
     halo.material.opacity=.54+.46*wind
-    heat.intensity=warning?4+wind*16:0
-    healing.position.copy(head);healing.position.z-=.36;healing.intensity=heal*7
+    heat=warning?4+wind*16:0
+    if(healing){
+      healing.position.copy(head);healing.position.z-=.36;healing.intensity=heal*7
+    }
     if(enemy) material.color.setHex(palette[stage])
     material.emissive.setHex(0xff5621).multiplyScalar(f.flash*.85)
     if(enemy && duel.enraged) material.emissive.r+=.055+.025*Math.sin(t*5)
   }
-  return {root,animate}
+  return {root,animate,halo,get heat(){return heat}}
 }

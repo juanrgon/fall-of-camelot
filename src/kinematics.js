@@ -4,18 +4,19 @@ const point=()=>new Vector3()
 const axis=point(),pole=point(),joint=point(),delta=point()
 const start=point(),mid=point(),end=point()
 const rotate=new Quaternion(),parent=new Quaternion(),orientation=new Quaternion()
+const translation=point(),size=point()
 
 // Rotate in world space without imposing either rig's local bone conventions.
 function aimBone(bone,from,to){
   rotate.setFromUnitVectors(from.normalize(),to.normalize())
-  bone.parent.getWorldQuaternion(parent)
+  bone.parent.matrixWorld.decompose(translation,parent,size)
   rotate.multiply(parent)
   bone.quaternion.premultiply(rotate.premultiply(parent.invert()))
 }
 
 function solve(upper,lower,tip,target,bend){
-  upper.getWorldPosition(start);lower.getWorldPosition(mid);tip.getWorldPosition(end)
-  tip.getWorldQuaternion(orientation)
+  start.setFromMatrixPosition(upper.matrixWorld);mid.setFromMatrixPosition(lower.matrixWorld)
+  tip.matrixWorld.decompose(end,orientation,size)
   const a=start.distanceTo(mid),b=mid.distanceTo(end)
   axis.subVectors(target,start)
   const reach=MathUtils.clamp(axis.length(),Math.abs(a-b)+.001,a+b-.0002)
@@ -24,10 +25,14 @@ function solve(upper,lower,tip,target,bend){
   pole.copy(bend).addScaledVector(axis,-bend.dot(axis)).normalize()
   joint.copy(axis).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
   aimBone(upper,delta.subVectors(mid,start),joint)
-  lower.getWorldPosition(mid);tip.getWorldPosition(end)
+  upper.updateWorldMatrix(false,false);lower.updateWorldMatrix(false,false);tip.updateWorldMatrix(false,false)
+  mid.setFromMatrixPosition(lower.matrixWorld);end.setFromMatrixPosition(tip.matrixWorld)
   aimBone(lower,delta.subVectors(end,mid),joint.copy(start).addScaledVector(axis,reach).sub(mid))
   // Preserve the sampled wrist/ankle angle after repositioning the elbow/knee.
-  tip.quaternion.copy(lower.getWorldQuaternion(parent).invert()).multiply(orientation)
+  lower.updateWorldMatrix(false,false)
+  lower.matrixWorld.decompose(translation,parent,size)
+  tip.quaternion.copy(parent.invert()).multiply(orientation)
+  tip.updateWorldMatrix(false,false)
 }
 
 export function footwork(bones,body){
@@ -40,7 +45,7 @@ export function footwork(bones,body){
   return (f,dt,phase,speed)=>{
     const reset=f!==actor
     actor=f
-    body.getWorldQuaternion(world);body.getWorldScale(scale)
+    body.matrixWorld.decompose(translation,world,scale)
     const floor=.147*scale.y
     const moving=speed>.28
     for(const foot of feet){
@@ -48,7 +53,7 @@ export function footwork(bones,body){
       // The two feet plant half a cycle apart. Release before the heel lifts
       // or the character moves too far from a pinned contact.
       const cycle=(phase+(side<0?.5:0))%1
-      ankle.getWorldPosition(target)
+      target.setFromMatrixPosition(ankle.matrixWorld)
       if(reset){foot.weight=0;foot.planted=false}
       if(f.action==='roll'||f.action==='dead'){
         foot.weight=0;foot.planted=false
@@ -76,10 +81,11 @@ export function weaponArm(bones,body){
   const target=point(),bend=point(),world=new Quaternion(),sample=point()
   return (reach,weight)=>{
     if(weight<=.001) return
-    wrist.getWorldPosition(sample)
-    body.localToWorld(target.copy(reach))
+    sample.setFromMatrixPosition(wrist.matrixWorld)
+    target.copy(reach).applyMatrix4(body.matrixWorld)
     target.lerp(sample,1-weight)
-    bend.set(-1,-.71,-.35).applyQuaternion(body.getWorldQuaternion(world))
+    body.matrixWorld.decompose(translation,world,size)
+    bend.set(-1,-.71,-.35).applyQuaternion(world)
     solve(arm,elbow,wrist,target,bend)
   }
 }

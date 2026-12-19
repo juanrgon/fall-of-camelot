@@ -1,84 +1,67 @@
-import * as T from 'three'
+import {Euler,MathUtils,Quaternion} from 'three'
 
-// Below the shoulder seam the cloak forms one connected surface. Join UV seams
-// by position so both sides of the hem follow the same joints during a roll.
-function cloakVertices(geometry,bind){
-  const {position}=geometry.attributes
-  const points=new Map(),indices=geometry.index.array
-  const links=new Int32Array(position.count).fill(-1)
-  const p=new T.Vector3()
-  let lowest=0,seed=0
-  function find(i){
-    while(links[i]!==i){links[i]=links[links[i]];i=links[i]}
-    return i
-  }
-  for(let i=0;i<position.count;i++){
-    p.fromBufferAttribute(position,i).applyMatrix4(bind)
-    if(p.y>1.28) continue
-    const id=`${position.getX(i)},${position.getY(i)},${position.getZ(i)}`
-    links[i]=points.get(id)??i
-    points.set(id,i)
-    if(p.z<lowest){lowest=p.z;seed=i}
-  }
-  for(let i=0;i<indices.length;i+=3){
-    for(let j=0;j<3;j++){
-      const a=indices[i+j],b=indices[i+(j+1)%3]
-      if(links[a]!==-1 && links[b]!==-1) links[find(a)]=find(b)
+// The five panels are skinned into guard.glb, with bilinear weights across
+// neighbouring rows and columns. The GPU deforms the cloth in both passes.
+const rows=7,columns=5
+const clamp=MathUtils.clamp
+
+export function mantle(bones){
+  const joints=Array.from({length:columns*rows},(_,i)=>bones[`Hem_${Math.floor(i/rows)}_${i%rows}`])
+  const pitch=new Float64Array(joints.length),sway=pitch.slice()
+  const liftSpeed=pitch.slice(),swaySpeed=pitch.slice()
+  const rotation=new Quaternion(),angles=new Euler()
+  let actor,lastX,lastZ,lastAngle,wind=0,drift=0,turn=0
+
+  return (f,t,dt,yaw,twist)=>{
+    const heading=yaw+twist*.68
+    if(actor!==f){
+      actor=f;lastX=f.x;lastZ=f.z;lastAngle=heading
+      wind=drift=turn=0
+      pitch.fill(0);sway.fill(0);liftSpeed.fill(0);swaySpeed.fill(0)
     }
-  }
-  const root=find(seed)
-  return i=>links[i]!==-1 && find(i)===root
-}
-
-// The source rig weights the trailing fabric to the thighs. Give that fabric
-// its own short chain, with the shoulders still attached to the original rig.
-export function mantle(mesh,bones){
-  const {geometry,skeleton}=mesh
-  const {position,skinIndex,skinWeight}=geometry.attributes
-  const hips=skeleton.bones.indexOf(bones.Hips.node)
-  const bind=skeleton.bones[hips].matrixWorld.clone().multiply(skeleton.boneInverses[hips])
-  const vertex=new T.Vector3()
-  const onCape=cloakVertices(geometry,bind)
-  const chain=[],joints=[...skeleton.bones],inverses=[...skeleton.boneInverses]
-  const base=joints.length
-  let parent=bones.Spine.node
-  for(let i=0;i<5;i++){
-    const joint=new T.Bone()
-    joint.name=`Mantle${i}`
-    joint.position.set(0,1.43-i*.235,-.105-i*.022)
-    parent.worldToLocal(joint.position)
-    parent.add(joint);joint.updateWorldMatrix(true,false)
-    chain.push({joint,rest:joint.quaternion.clone(),pitch:0,bank:0})
-    joints.push(joint)
-    inverses.push(joint.matrixWorld.clone().invert().multiply(bind))
-    parent=joint
-  }
-  for(let i=0;i<position.count;i++){
-    const {y,z}=vertex.fromBufferAttribute(position,i).applyMatrix4(bind)
-    if(y>1.49|| (y<1.28 && !onCape(i))) continue
-    const blend=y<1.28?1:T.MathUtils.smoothstep(1.49-y,0,.21)*T.MathUtils.smoothstep(-z,0,.072)
-    if(blend<=0) continue
-    const height=T.MathUtils.clamp((1.43-y)/.235,0,3.999)
-    const j=Math.floor(height),fraction=height-j
-    const sum=skinWeight.getX(i)+skinWeight.getY(i)
-    const original=sum>0?skinWeight.getX(i)/sum:1
-    skinIndex.setXYZW(i,base+j,base+j+1,skinIndex.getX(i),skinIndex.getY(i))
-    skinWeight.setXYZW(i,blend*(1-fraction),blend*fraction,(1-blend)*original,(1-blend)*(1-original))
-  }
-  skinIndex.needsUpdate=skinWeight.needsUpdate=true
-  mesh.bind(new T.Skeleton(joints,inverses),mesh.bindMatrix.clone())
-  skeleton.dispose()
-  const rotation=new T.Quaternion(),angles=new T.Euler()
-  return (f,t,dt,spin)=>{
+    const inv=dt>0?1/dt:0
+    const vx=(f.x-lastX)*inv,vz=(f.z-lastZ)*inv
+    const sin=Math.sin(yaw),cos=Math.cos(yaw)
+    const rate=Math.sin(heading-lastAngle)*inv
+    lastX=f.x;lastZ=f.z;lastAngle=heading
+    // Inertia is driven by actual displacement, including lunges, dodges and
+    // knockback. Short substeps keep the springs stable on variable refresh rates.
+    wind=MathUtils.damp(wind,clamp((vx*sin+vz*cos)/3.65,-.35,1.42),10,dt)
+    drift=MathUtils.damp(drift,clamp((vx*cos-vz*sin)/3.65,-1.35,1.35),11,dt)
+    turn=MathUtils.damp(turn,clamp(rate/5,-1.3,1.3),10,dt)
     const roll=f.action==='roll'?Math.sin(f.time*Math.PI/.51):0
-    const speed=Math.min(1,f.pace/3.65)
-    for(const [i,link] of chain.entries()){
-      const wave=Math.sin(t*4.2-i*.87)*(.018+speed*.032)
-      const pitch=(i===0?.12+speed*.46:-speed*.046)+wave-roll*.07
-      link.pitch=T.MathUtils.damp(link.pitch,pitch,13-i*1.75,dt)
-      link.bank=T.MathUtils.damp(link.bank,-spin*.053+Math.cos(t*2-i*.59)*.017,9-i,dt)
-      rotation.setFromEuler(angles.set(link.pitch,link.bank*.68,link.bank))
-      link.joint.quaternion.copy(link.rest).multiply(rotation)
+    const steps=Math.max(1,Math.ceil(dt*90)),h=dt/steps
+    for(let step=0;step<steps;step++){
+      const clock=t-dt+(step+1)*h
+      for(let i=0;i<joints.length;i++){
+        const row=i%rows,side=Math.floor(i/rows)*.5-1,depth=row/(rows-1)
+        const flutter=Math.sin(clock*4.6-row*1.22+side*2.18)+.52*Math.sin(clock*7.5-row*.74-side*3.6)
+        const gust=flutter*(.09+.18*depth+.085*Math.abs(wind))
+        const fullness=Math.sin(depth*Math.PI)
+        const lift=.13+wind*(.32+.32*fullness)+Math.abs(drift)*.21+Math.abs(turn)*.13+side*turn*.17+gust-roll*.12
+        const cross=depth*(-.72*drift+.63*turn+.24*Math.cos(clock*3.7-row*.98+side)+side*.17*wind)
+        const k=22-depth*11
+        const targetLift=row?pitch[i-1]*.44+lift*.56:0
+        const targetSway=row?sway[i-1]*.46+cross*.54:0
+        const left=i<rows?i:i-rows,right=i>=joints.length-rows?i:i+rows
+        // Neighbour coupling keeps the fabric continuous while allowing the
+        // two corners to curl and settle at different times.
+        liftSpeed[i]+=h*((targetLift-pitch[i])*k*k-1.31*k*liftSpeed[i]+48*(pitch[left]+pitch[right]-2*pitch[i]))
+        swaySpeed[i]+=h*((targetSway-sway[i])*k*k-1.32*k*swaySpeed[i]+61*(sway[left]+sway[right]-2*sway[i]))
+      }
+      for(let i=0;i<joints.length;i++){
+        pitch[i]=clamp(pitch[i]+h*liftSpeed[i],-.08,1.25)
+        sway[i]=clamp(sway[i]+h*swaySpeed[i],-.77,.77)
+      }
+    }
+    for(let i=0;i<joints.length;i++){
+      const row=i%rows,side=Math.floor(i/rows)*.5-1
+      const x=row?pitch[i]-pitch[i-1]:pitch[i]
+      const z=row?sway[i]-sway[i-1]:sway[i]
+      const curl=row?.059*Math.sin(t*4.2+side*3-row*.93)+.021*side:0
+      rotation.setFromEuler(angles.set(x,curl,z))
+      const joint=joints[i]
+      joint.node.quaternion.copy(joint.local).multiply(rotation)
     }
   }
 }

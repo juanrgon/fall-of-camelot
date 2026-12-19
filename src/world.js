@@ -10,7 +10,7 @@ function gradient(stops){
   return new T.CanvasTexture(canvas)
 }
 
-function fire(lights,glow){
+function fire(scene,lights,glow){
   const flame=gradient([[0,'#ffffe7'],[.2,'#ffdb73'],[.56,'#ff5c0e9a'],[1,'#ff390000']])
   // Each torch's eight overlapping additive sprites share geometry and material.
   // Face them toward the camera in the vertex shader, just like Three's sprites.
@@ -42,12 +42,18 @@ function fire(lights,glow){
     const shape=attribute('shape',4),offset=attribute('offset',3),color=attribute('color',4)
     holder.add(new T.Mesh(geometry,material))
     const light=i%2?null:new T.PointLight(0xff711e,48,9)
-    if(light){holder.add(light);light.position.set(0,.24,.25)}
-    return {halo,light,shape,offset,color}
+    // Hiding a light changes the shader variant for every lit material.
+    // Keep the light registered and set its contribution to zero when hidden.
+    if(light){scene.add(light);light.position.copy(holder.position);light.position.y+=.24;light.position.z+=.25}
+    return {holder,halo,light,shape,offset,color}
   })
   return t=>{
     for(let i=0;i<sources.length;i++){
-      const {light,shape,offset,color,halo}=sources[i]
+      const {holder,light,shape,offset,color,halo}=sources[i]
+      if(!holder.visible){
+        if(light) light.intensity=0
+        continue
+      }
       if(light) light.intensity=78+8*Math.sin(t*15+i)+9*Math.cos(27*t)
       halo.material.opacity=.46+.055*Math.sin(t*7+i)
       for(let j=0;j<8;j++){
@@ -88,7 +94,7 @@ export function createWorld(canvas,assets){
   cool.position.set(4,4,8);scene.add(cool)
   scene.add(key,fill,rim,firelight)
   const {lights,cull}=court(scene,assets)
-  const flicker=fire(lights,glow)
+  const flicker=fire(scene,lights,glow)
   const hero=knight(scene,assets,glow),foe=knight(scene,assets,glow,true)
   const motes=[]
   for(let i=0;i<790;i++) motes.push((rand()-.5)*23,rand()*8,(rand()-.5)*23)
@@ -133,7 +139,6 @@ export function createWorld(canvas,assets){
     hero.animate(p,duel,t,title,dt)
     foe.root.visible=!title
     if(!title) foe.animate(e,duel,t,false,dt)
-    flicker(t)
     const pos=sparks.attributes.position
     const s=Math.sin(t)*.23*dt,c=Math.cos(t)*.23*dt
     for(let i=0;i<pos.count;i++){
@@ -159,9 +164,13 @@ export function createWorld(canvas,assets){
       const r=portrait?1.61:1.37
       eye.set(.03+Math.sin(t*.18)*.044,portrait?1.52:1.63,p.z+r)
       target.set(portrait?-.08:-camera.aspect*.311,portrait?1.925:1.6,p.z)
+      firelight.color.setHex(0xffba72);firelight.distance=5
       firelight.position.set(-1.39,2.18,p.z+.57);firelight.intensity=3.3+Math.sin(t*9)*.23
     }else{
-      firelight.intensity=0
+      // The portrait key and the enemy's blade glow are mutually exclusive.
+      firelight.color.setHex(0xff6529);firelight.distance=2.7
+      firelight.position.copy(foe.halo.position).applyMatrix4(foe.root.matrixWorld)
+      firelight.intensity=foe.heat
       const desired=Math.atan2(p.x-e.x,p.z-e.z)
       if(current!==duel) angle=desired
       const swivel=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle))*(1-Math.exp(-dt*11))
@@ -174,6 +183,7 @@ export function createWorld(canvas,assets){
       if(dist>9.72){eye.x*=9.72/dist;eye.z*=9.72/dist}
     }
     for(const {holder,obj} of lights) holder.visible=obj.visible=eye.distanceToSquared(holder.position)>3.85
+    flicker(t)
     const snap=title||current!==duel
     current=duel
     follow.lerp(eye,snap?1:1-Math.exp(-dt*13))
@@ -188,5 +198,16 @@ export function createWorld(canvas,assets){
     cull(camera)
     renderer.render(scene,camera)
   }
-  return {render,impact}
+  // Compile combat-only materials while the title is on screen. The same
+  // lights remain registered in both modes, so these programs stay valid.
+  function prepareCombat(){
+    const textures=new Set()
+    foe.root.traverse(obj=>{
+      if(!obj.material) return
+      for(const value of Object.values(obj.material)) if(value?.isTexture) textures.add(value)
+    })
+    for(const map of textures) renderer.initTexture(map)
+    return renderer.compileAsync(foe.root,camera,scene)
+  }
+  return {render,impact,prepareCombat}
 }

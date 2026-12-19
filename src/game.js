@@ -213,12 +213,18 @@ const flasks=document.querySelectorAll('#hud b')
 const shown={}
 function hud(){
   const hp=duel.player.hp/duel.player.max,enemy=duel.enemy.hp/duel.enemy.max
-  if(shown.hp!==hp) health.style.transform=`scaleX(${shown.hp=hp})`
+  if(shown.hp!==hp){
+    shown.hp=hp
+    health.style.transform=`scaleX(${hp})`
+  }
   if(shown.stamina!==duel.stamina){
     shown.stamina=duel.stamina
     stamina.style.transform=`scaleX(${duel.stamina/100})`
   }
-  if(shown.enemy!==enemy) blood.style.transform=`scaleX(${shown.enemy=enemy})`
+  if(shown.enemy!==enemy){
+    shown.enemy=enemy
+    blood.style.transform=`scaleX(${enemy})`
+  }
   const intro=elapsed-started<=2.1
   if(shown.intro!==intro){
     shown.intro=intro
@@ -262,6 +268,7 @@ async function boot(){
   world=createWorld(canvas,assets)
   menu()
   frame(performance.now())
+  await world.prepareCombat()
 }
 boot().catch(error=>{
   console.error(error)
